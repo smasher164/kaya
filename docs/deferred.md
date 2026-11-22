@@ -1752,6 +1752,19 @@ capture step too now (the chatcall family's shape of docs/traps.md, the linux
 voice the graph never pulled). On the next sighting the links section says
 whether the app's capture node was ever linked to the synthetic source.
 
+SEEN AGAIN on wayland, the 74a26ba6 matrix (run 20261122T150911Z-000431,
+chatcall-go-wayland, the only red leg of that matrix): the first capture read
+"frames none, samples none ... 0 samples arrived in the last 1000 ms at a
+declared 0 Hz" for 30 s, then the camera picker's second device read at once.
+The graph section names it: WirePlumber logged `link failed: 1 of 1 PipeWire
+links failed to activate` at the moment the app's capture started, and the
+links table holds no link into the app's capture node (camera 1 and
+microphone 1 linked to nothing; microphone 2 feeds echo-cancel only). So the
+capture's first link was refused by PipeWire and nothing retried it; a
+reselected device makes a new stream, which links. Next: read why the link did
+not activate (the port formats at that moment) and whether kaya's stream
+should reconnect when its node sits unlinked past a bound.
+
 ## WATCH — three reds of the 72b602fb matrix, each green alone (2026-11-03)
 KEY: music_header-python-wayland, checkbox@like checked reads on, colorpanel_rust, HexTextBox, music_dock-python, full_play_pause, player_command
 
