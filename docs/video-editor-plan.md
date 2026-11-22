@@ -1,5 +1,11 @@
 # The video editor — the forcing app for drag and drop, sliders and video (design pass, 2026-09-03)
 
+Status: BUILT 2026-11-22 as Aurora Cut (§9): six screens, each scene shared
+verbatim and green on five lanes; the review page is
+https://claude.ai/artifact/Bd1SYtDaM2dtiArUvpWnUC. Open: §9's settled choices
+and parked items for the maintainer, and docs/deferred.md's two Aurora Cut
+entries (the next slice; WinUI's paused cut picture).
+
 The maintainer's ask (2026-09-02): "an app that tests drag and drop,
 sliders. a video editor maybe?", then "we should also treat video playback
 (and owning the rendering) as requirements for this milestone", where
