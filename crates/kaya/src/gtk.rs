@@ -20120,20 +20120,42 @@ fn apply(core: &mut CoreState, op: ApplyOp) {
                     range_labels(pair);
                 }
                 (NativeWidget::Slider(slider), Prop::Min, Value::F64(v)) => {
+                    // A new bound moves the value only when the increments
+                    // reconfigure the adjustment, which then says value-changed:
+                    // the app's write, never a change (docs/traps.md, Aurora Cut's
+                    // first screen).
+                    core.apply_quiet.set(true);
                     slider.scale.adjustment().set_lower(v);
                     slider_marks(slider);
                     slider_increments(slider);
+                    core.apply_quiet.set(false);
+                    let mut state = slider.state.get();
+                    state.held = slider.scale.value();
+                    state.committed = state.held;
+                    slider.state.set(state);
                 }
                 (NativeWidget::Slider(slider), Prop::Max, Value::F64(v)) => {
+                    // A new bound moves the value only when the increments
+                    // reconfigure the adjustment, which then says value-changed:
+                    // the app's write, never a change (docs/traps.md, Aurora Cut's
+                    // first screen).
+                    core.apply_quiet.set(true);
                     slider.scale.adjustment().set_upper(v);
                     slider_marks(slider);
                     slider_increments(slider);
+                    core.apply_quiet.set(false);
+                    let mut state = slider.state.get();
+                    state.held = slider.scale.value();
+                    state.committed = state.held;
+                    slider.state.set(state);
                 }
                 (NativeWidget::Slider(slider), Prop::Step, Value::F64(v)) => {
                     let mut state = slider.state.get();
                     state.step = v;
                     slider.state.set(state);
+                    core.apply_quiet.set(true);
                     slider_increments(slider);
+                    core.apply_quiet.set(false);
                 }
                 (NativeWidget::Slider(slider), Prop::TickSpacing, Value::F64(v)) => {
                     let mut state = slider.state.get();
@@ -31688,6 +31710,12 @@ fn atspi_role_of(w: &gtk4::Widget) -> Option<atspi::Role> {
     // both a textarea and a scroll viewport one element behind.
     if w.is::<gtk4::ScrolledWindow>() {
         return Some(atspi::Role::ScrollPane);
+    }
+    // A widget whose role GTK set to none publishes no node of its class's
+    // role: the timecode field's two step buttons were counted as buttons the
+    // bus never listed (docs/traps.md, Aurora Cut's first screen).
+    if matches!(w.accessible_role(), gtk4::AccessibleRole::None | gtk4::AccessibleRole::Presentation) {
+        return None;
     }
     // docs/styling-pass-plan.md Y4: an activatable container is a button.
     if w.is::<gtk4::Box>() && w.accessible_role() == gtk4::AccessibleRole::Button {

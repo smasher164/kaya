@@ -8,8 +8,8 @@ use std::rc::Rc;
 
 use kaya::fmt::{self, TimecodeRate};
 use kaya::{
-    Accepts, FillRule, FrameAccuracy, ImageId, MediaSource, Op, Paint, Path, PathKey, Place, PlayerId, PlayerState,
-    ReadOutcome, Symbol, TextAlign, TextBaseline, Tint, Viewbox,
+    Accepts, FillRule, FrameAccuracy, ImageId, MediaSource, Op, Paint, Path, PathKey, Place,
+    PlayerId, PlayerState, ReadOutcome, Symbol, TextAlign, TextBaseline, Tint, Viewbox,
 };
 
 const FRAME_MS: u64 = 40;
@@ -22,7 +22,10 @@ const AUDIO_TOP: f64 = 66.0;
 const AUDIO_H: f64 = 44.0;
 const STRIP_STEP_MS: u64 = 250;
 const PEAK_SAMPLES: u32 = 480;
-const SAMPLES: [(&str, &str, &str); 2] = [("red", "Red", "media/h264_aac.mp4"), ("bands", "Bands", "media/h264_frames.mp4")];
+const SAMPLES: [(&str, &str, &str); 2] = [
+    ("red", "Red", "media/h264_aac.mp4"),
+    ("bands", "Bands", "media/h264_frames.mp4"),
+];
 const CLIP_DRAG: &str = "clip:";
 const PLACED_DRAG: &str = "placed:";
 
@@ -90,7 +93,10 @@ struct Clip {
 
 impl Clip {
     fn frame_at(&self, ms: u64) -> Option<ImageId> {
-        self.frames.iter().min_by_key(|(at, _)| at.abs_diff(ms)).map(|(_, image)| *image)
+        self.frames
+            .iter()
+            .min_by_key(|(at, _)| at.abs_diff(ms))
+            .map(|(_, image)| *image)
     }
 }
 
@@ -161,7 +167,12 @@ impl Project {
 
     fn boundary_near(&self, t: f64) -> usize {
         let mut edges = vec![0u64];
-        edges.extend(self.starts().iter().zip(&self.seq).map(|(s, p)| s + p.len()));
+        edges.extend(
+            self.starts()
+                .iter()
+                .zip(&self.seq)
+                .map(|(s, p)| s + p.len()),
+        );
         edges
             .iter()
             .enumerate()
@@ -174,10 +185,17 @@ impl Project {
         let bin: Vec<String> = self
             .bin_order
             .iter()
-            .filter_map(|k| self.clips.get(k).map(|c| format!("{k}\t{}\t{}", c.name, c.source.stored())))
+            .filter_map(|k| {
+                self.clips
+                    .get(k)
+                    .map(|c| format!("{k}\t{}\t{}", c.name, c.source.stored()))
+            })
             .collect();
-        let seq: Vec<String> =
-            self.seq.iter().map(|p| format!("{}\t{}\t{}\t{}", p.key, p.clip, p.in_ms, p.out_ms)).collect();
+        let seq: Vec<String> = self
+            .seq
+            .iter()
+            .map(|p| format!("{}\t{}\t{}\t{}", p.key, p.clip, p.in_ms, p.out_ms))
+            .collect();
         session.set_string("bin", &bin.join("\n"));
         session.set_string("seq", &seq.join("\n"));
         session.set_i64("next", i64::from(self.next));
@@ -191,14 +209,21 @@ impl Project {
 fn draw_timeline(d: &mut kaya::Draw, size: Viewbox, p: &Project) {
     let (w, h) = (size.0, size.1);
     p.width.set(w);
+    let k = h / TIMELINE.1;
+    let (ruler, video_top, video_h) = (RULER * k, VIDEO_TOP * k, VIDEO_H * k);
+    let (audio_top, audio_h) = (AUDIO_TOP * k, AUDIO_H * k);
     let (start, span) = p.window();
     let x_of = |t: f64| (t - start) / span * w;
     let rect = |d: &mut kaya::Draw, x0: f64, y0: f64, x1: f64, y1: f64| {
-        d.move_to(x0, y0).line_to(x1, y0).line_to(x1, y1).line_to(x0, y1).close();
+        d.move_to(x0, y0)
+            .line_to(x1, y0)
+            .line_to(x1, y1)
+            .line_to(x0, y1)
+            .close();
     };
-    rect(d, 0.0, VIDEO_TOP, w, VIDEO_TOP + VIDEO_H);
+    rect(d, 0.0, video_top, w, video_top + video_h);
     d.fill(Paint::Ground, FillRule::Nonzero);
-    rect(d, 0.0, AUDIO_TOP, w, AUDIO_TOP + AUDIO_H);
+    rect(d, 0.0, audio_top, w, audio_top + audio_h);
     d.fill(Paint::Ground, FillRule::Nonzero);
     d.font("", 8.0, 400);
     let first = (start / 1000.0).floor().max(0.0) as u64;
@@ -208,33 +233,48 @@ fn draw_timeline(d: &mut kaya::Draw, size: Viewbox, p: &Project) {
         if x < 0.0 || x > w {
             continue;
         }
-        d.move_to(x, RULER - 5.0).line_to(x, RULER).stroke(Paint::Axis, 1.0);
-        d.text(x + 2.0, RULER - 6.0, &tc(s * 1000), Paint::Axis, TextAlign::Start, TextBaseline::Alphabetic);
+        d.move_to(x, ruler - 5.0)
+            .line_to(x, ruler)
+            .stroke(Paint::Axis, 1.0);
+        d.text(
+            x + 2.0,
+            ruler - 6.0,
+            &tc(s * 1000),
+            Paint::Axis,
+            TextAlign::Start,
+            TextBaseline::Alphabetic,
+        );
     }
     for (placed, at) in p.seq.iter().zip(p.starts()) {
-        let Some(clip) = p.clips.get(&placed.clip) else { continue };
+        let Some(clip) = p.clips.get(&placed.clip) else {
+            continue;
+        };
         let (x0, x1) = (x_of(at as f64), x_of((at + placed.len()) as f64));
         if x1 <= 0.0 || x0 >= w {
             continue;
         }
-        let tiles = ((x1 - x0) / (STILL.0 * VIDEO_H / STILL.1)).round().max(1.0) as usize;
+        let tiles = ((x1 - x0) / (STILL.0 * video_h / STILL.1)).round().max(1.0) as usize;
         let tile_w = (x1 - x0) / tiles as f64;
         for i in 0..tiles {
             let tx0 = x0 + tile_w * i as f64;
             if tx0 + tile_w <= 0.0 || tx0 >= w {
                 continue;
             }
-            let local = placed.in_ms + ((i as f64 + 0.5) / tiles as f64 * placed.len() as f64) as u64;
+            let local =
+                placed.in_ms + ((i as f64 + 0.5) / tiles as f64 * placed.len() as f64) as u64;
             if let Some(image) = clip.frame_at(local) {
-                d.image(image, tx0, VIDEO_TOP, tile_w, VIDEO_H);
+                d.image(image, tx0, video_top, tile_w, video_h);
             }
         }
         let selected = p.selected_placed.as_deref() == Some(placed.key.as_str());
-        rect(d, x0, VIDEO_TOP, x1, VIDEO_TOP + VIDEO_H);
-        d.stroke(if selected { Paint::Series } else { Paint::Axis }, if selected { 2.0 } else { 1.0 });
+        rect(d, x0, video_top, x1, video_top + video_h);
+        d.stroke(
+            if selected { Paint::Series } else { Paint::Axis },
+            if selected { 2.0 } else { 1.0 },
+        );
         if !clip.peaks.is_empty() {
-            let mid = AUDIO_TOP + AUDIO_H / 2.0;
-            let scale = AUDIO_H / 2.0 / 8192.0;
+            let mid = audio_top + audio_h / 2.0;
+            let scale = audio_h / 2.0 / 8192.0;
             let cols = ((x1 - x0) / 2.0).ceil().max(1.0) as usize;
             let mut top = Vec::with_capacity(cols + 1);
             let mut bottom = Vec::with_capacity(cols + 1);
@@ -251,12 +291,16 @@ fn draw_timeline(d: &mut kaya::Draw, size: Viewbox, p: &Project) {
                 d.line_to(*x, *y);
             }
             d.close().fill(Paint::SeriesFill, FillRule::Nonzero);
-            rect(d, x0, AUDIO_TOP, x1, AUDIO_TOP + AUDIO_H);
+            rect(d, x0, audio_top, x1, audio_top + audio_h);
             d.stroke(Paint::Axis, 1.0);
         }
     }
     let x = w / 2.0;
-    d.move_to(x - 5.0, 0.0).line_to(x + 5.0, 0.0).line_to(x, 7.0).close().fill(Paint::Down, FillRule::Nonzero);
+    d.move_to(x - 5.0, 0.0)
+        .line_to(x + 5.0, 0.0)
+        .line_to(x, 7.0)
+        .close()
+        .fill(Paint::Down, FillRule::Nonzero);
     d.move_to(x, 0.0).line_to(x, h).stroke(Paint::Down, 2.0);
 }
 
@@ -288,6 +332,7 @@ struct Ui {
     bin: kaya::Collection<BinRow>,
     seq: kaya::Collection<SeqRow>,
     still: kaya::TemplateNodeId,
+    placed_still: kaya::TemplateNodeId,
     timeline: kaya::WidgetId,
     playhead_at: kaya::SignalId,
     playhead_frames: kaya::SignalId,
@@ -320,7 +365,10 @@ struct Deck {
 pub(crate) fn app(ctx: kaya::AppCtx) {
     let silent = std::env::var_os("KAYA_SELFTEST").is_some();
     let session = kaya::session();
-    let project = Rc::new(RefCell::new(Project { span_s: 6.0, ..Project::default() }));
+    let project = Rc::new(RefCell::new(Project {
+        span_s: 6.0,
+        ..Project::default()
+    }));
     let msgs = kaya::Messages::<Msg>::new();
 
     let restored: Vec<(String, String, String)> = session
@@ -328,7 +376,11 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
         .lines()
         .filter_map(|l| {
             let mut f = l.splitn(3, '\t');
-            Some((f.next()?.to_owned(), f.next()?.to_owned(), f.next()?.to_owned()))
+            Some((
+                f.next()?.to_owned(),
+                f.next()?.to_owned(),
+                f.next()?.to_owned(),
+            ))
         })
         .collect();
     {
@@ -337,7 +389,16 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
         p.playhead = session.get_i64("playhead", 0).max(0) as u64;
         p.span_s = session.get_f64("span", 6.0);
         let entries: Vec<(String, String, Source)> = if restored.is_empty() {
-            SAMPLES.iter().map(|(k, n, a)| ((*k).to_owned(), (*n).to_owned(), Source::Asset((*a).to_owned()))).collect()
+            SAMPLES
+                .iter()
+                .map(|(k, n, a)| {
+                    (
+                        (*k).to_owned(),
+                        (*n).to_owned(),
+                        Source::Asset((*a).to_owned()),
+                    )
+                })
+                .collect()
         } else {
             restored
                 .into_iter()
@@ -362,7 +423,14 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
             p.bin_order.push(key.clone());
             p.clips.insert(
                 key,
-                Clip { name, source, duration_ms: 0, frames: Vec::new(), peaks: Vec::new(), peak_ms: 10.0 },
+                Clip {
+                    name,
+                    source,
+                    duration_ms: 0,
+                    frames: Vec::new(),
+                    peaks: Vec::new(),
+                    peak_ms: 10.0,
+                },
             );
         }
         for line in session.get_string("seq", "").lines() {
@@ -370,7 +438,12 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
             if let [key, clip, i, o] = f[..] {
                 if let (Ok(i), Ok(o)) = (i.parse(), o.parse()) {
                     if p.clips.contains_key(clip) && o > i {
-                        p.seq.push(Placed { key: key.to_owned(), clip: clip.to_owned(), in_ms: i, out_ms: o });
+                        p.seq.push(Placed {
+                            key: key.to_owned(),
+                            clip: clip.to_owned(),
+                            in_ms: i,
+                            out_ms: o,
+                        });
                     }
                 }
             }
@@ -402,7 +475,13 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
             editor.add_bin_row(tx, &key);
             editor.probing.push(key);
         }
-        let placed: Vec<String> = editor.project.borrow().seq.iter().map(|p| p.key.clone()).collect();
+        let placed: Vec<String> = editor
+            .project
+            .borrow()
+            .seq
+            .iter()
+            .map(|p| p.key.clone())
+            .collect();
         for key in placed {
             tx.insert(&editor.ui.seq, key.clone(), editor.seq_row(&key));
         }
@@ -454,28 +533,47 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
             Msg::Probe(_) => {}
             Msg::ProbeFailed(why) => ctx.apply(|tx| {
                 if let Some(key) = editor.probe_key.take() {
-                    let name = editor.project.borrow().clips.get(&key).map(|c| c.name.clone()).unwrap_or_default();
+                    let name = editor
+                        .project
+                        .borrow()
+                        .clips
+                        .get(&key)
+                        .map(|c| c.name.clone())
+                        .unwrap_or_default();
                     tx.write(editor.ui.status, format!("{name} failed {why}"));
                     editor.ui.bin.patch(tx, key).duration(why);
                 }
                 editor.probe_next(tx);
             }),
             Msg::Frame(key, frame) => ctx.apply(|tx| {
-                let mut p = editor.project.borrow_mut();
-                let Some(clip) = p.clips.get_mut(&key) else { return };
-                clip.frames.push((frame.requested_ms, frame.image));
+                let placed: Vec<String> = {
+                    let mut p = editor.project.borrow_mut();
+                    let Some(clip) = p.clips.get_mut(&key) else {
+                        return;
+                    };
+                    clip.frames.push((frame.requested_ms, frame.image));
+                    p.seq
+                        .iter()
+                        .filter(|s| s.clip == key)
+                        .map(|s| s.key.clone())
+                        .collect()
+                };
                 if frame.requested_ms == 0 {
                     let path: Path = vec![key.clone().into()];
                     tx.draw_at(editor.ui.still, &path, STILL, |d| {
                         d.image(frame.image, 0.0, 0.0, STILL.0, STILL.1);
                     });
                 }
+                for placed in placed {
+                    editor.draw_placed_still(tx, &placed);
+                }
             }),
             Msg::Peaks(key, peaks) => {
                 let mut p = editor.project.borrow_mut();
                 if let Some(clip) = p.clips.get_mut(&key) {
                     clip.peaks = (0..peaks.len()).map(|i| peaks.pair(i, 0)).collect();
-                    clip.peak_ms = f64::from(peaks.samples_per_pair) * 1000.0 / f64::from(peaks.sample_rate.max(1));
+                    clip.peak_ms = f64::from(peaks.samples_per_pair) * 1000.0
+                        / f64::from(peaks.sample_rate.max(1));
                 }
             }
             Msg::ReadDone(key, reader, outcome) => {
@@ -504,7 +602,9 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                 }
             }),
             Msg::Dropped(d) => ctx.apply(|tx| {
-                let kaya::Representation::Text(text) = &d.clip else { return };
+                let kaya::Representation::Text(text) = &d.clip else {
+                    return;
+                };
                 let t = {
                     let p = editor.project.borrow();
                     let (start, span) = p.window();
@@ -536,7 +636,10 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
             }),
             Msg::Trim(low, high) => ctx.apply(|tx| {
                 let span = editor.project.borrow().trim_ms as f64;
-                tx.write(editor.ui.trim_label, format!("in {} out {}", tc(snap(low * span)), tc(snap(high * span))));
+                tx.write(
+                    editor.ui.trim_label,
+                    format!("in {} out {}", tc(snap(low * span)), tc(snap(high * span))),
+                );
             }),
             Msg::TrimCommit(low, high) => ctx.apply(|tx| {
                 let span = editor.project.borrow().trim_ms as f64;
@@ -616,14 +719,39 @@ impl Editor {
     fn seq_row(&self, key: &str) -> SeqRow {
         let p = self.project.borrow();
         let starts = p.starts();
-        let i = p.seq.iter().position(|s| s.key == key).expect("a placed clip in the sequence");
+        let i = p
+            .seq
+            .iter()
+            .position(|s| s.key == key)
+            .expect("a placed clip in the sequence");
         let placed = &p.seq[i];
         SeqRow {
-            name: p.clips.get(&placed.clip).map(|c| c.name.clone()).unwrap_or_default(),
+            name: p
+                .clips
+                .get(&placed.clip)
+                .map(|c| c.name.clone())
+                .unwrap_or_default(),
             start: tc(starts[i]),
             points: format!("in {} out {}", tc(placed.in_ms), tc(placed.out_ms)),
             selected: p.selected_placed.as_deref() == Some(key),
             drag: format!("{PLACED_DRAG}{key}"),
+        }
+    }
+
+    /// A placed clip's handle shows its in point's still.
+    fn draw_placed_still(&self, tx: &mut kaya::Tx<'_>, key: &str) {
+        let image = {
+            let p = self.project.borrow();
+            p.seq
+                .iter()
+                .find(|s| s.key == key)
+                .and_then(|s| p.clips.get(&s.clip).and_then(|c| c.frame_at(s.in_ms)))
+        };
+        if let Some(image) = image {
+            let path: Path = vec![key.to_owned().into()];
+            tx.draw_at(self.ui.placed_still, &path, STILL, |d| {
+                d.image(image, 0.0, 0.0, STILL.0, STILL.1);
+            });
         }
     }
 
@@ -633,7 +761,12 @@ impl Editor {
         }
         while !self.probing.is_empty() {
             let key = self.probing.remove(0);
-            let source = self.project.borrow().clips.get(&key).and_then(|c| c.source.media());
+            let source = self
+                .project
+                .borrow()
+                .clips
+                .get(&key)
+                .and_then(|c| c.source.media());
             if let Some(source) = source {
                 tx.player_source(self.ui.probe, &source);
                 self.probe_key = Some(key);
@@ -644,10 +777,14 @@ impl Editor {
     }
 
     fn probed(&mut self, tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, duration: u64) {
-        let Some(key) = self.probe_key.take() else { return };
+        let Some(key) = self.probe_key.take() else {
+            return;
+        };
         let source = {
             let mut p = self.project.borrow_mut();
-            let Some(clip) = p.clips.get_mut(&key) else { return };
+            let Some(clip) = p.clips.get_mut(&key) else {
+                return;
+            };
             clip.duration_ms = snap(duration as f64);
             clip.source.media()
         };
@@ -655,7 +792,9 @@ impl Editor {
         tx.update(&self.ui.bin, key.clone(), row);
         if let Some(source) = source {
             let reader = tx.reader(&source);
-            let times: Vec<u64> = (0..duration.max(1)).step_by(STRIP_STEP_MS as usize).collect();
+            let times: Vec<u64> = (0..duration.max(1))
+                .step_by(STRIP_STEP_MS as usize)
+                .collect();
             let frames = tx.read_frames(reader, &times, (80, 45), FrameAccuracy::Exact);
             let (k1, k2, k3, k4) = (key.clone(), key.clone(), key.clone(), key.clone());
             msgs.on_frame(frames, move |f| Msg::Frame(k1.clone(), f));
@@ -677,7 +816,13 @@ impl Editor {
     }
 
     fn refresh_sequence(&self, tx: &mut kaya::Tx<'_>) {
-        let keys: Vec<String> = self.project.borrow().seq.iter().map(|p| p.key.clone()).collect();
+        let keys: Vec<String> = self
+            .project
+            .borrow()
+            .seq
+            .iter()
+            .map(|p| p.key.clone())
+            .collect();
         for key in &keys {
             let row = self.seq_row(key);
             tx.update(&self.ui.seq, key.clone(), row);
@@ -691,7 +836,11 @@ impl Editor {
     }
 
     fn pick_bin(&mut self, tx: &mut kaya::Tx<'_>, key: &str) {
-        let previous = self.project.borrow_mut().selected_bin.replace(key.to_owned());
+        let previous = self
+            .project
+            .borrow_mut()
+            .selected_bin
+            .replace(key.to_owned());
         if let Some(previous) = previous {
             if self.project.borrow().clips.contains_key(&previous) {
                 self.ui.bin.patch(tx, previous).selected(false);
@@ -711,7 +860,8 @@ impl Editor {
     }
 
     fn pick_placed(&mut self, tx: &mut kaya::Tx<'_>, key: Option<String>) {
-        let previous = std::mem::replace(&mut self.project.borrow_mut().selected_placed, key.clone());
+        let previous =
+            std::mem::replace(&mut self.project.borrow_mut().selected_placed, key.clone());
         if let Some(previous) = previous {
             if self.project.borrow().seq.iter().any(|p| p.key == previous) {
                 self.ui.seq.patch(tx, previous).selected(false);
@@ -725,13 +875,33 @@ impl Editor {
         self.ui.seq.patch(tx, key.clone()).selected(true);
         let (duration, in_ms, out_ms) = {
             let p = self.project.borrow();
-            let placed = p.seq.iter().find(|s| s.key == key).expect("a selected placed clip");
-            (p.clips.get(&placed.clip).map(|c| c.duration_ms).unwrap_or(placed.out_ms), placed.in_ms, placed.out_ms)
+            let placed = p
+                .seq
+                .iter()
+                .find(|s| s.key == key)
+                .expect("a selected placed clip");
+            (
+                p.clips
+                    .get(&placed.clip)
+                    .map(|c| c.duration_ms)
+                    .unwrap_or(placed.out_ms),
+                placed.in_ms,
+                placed.out_ms,
+            )
         };
         self.project.borrow_mut().trim_ms = duration.max(FRAME_MS);
-        tx.write(self.ui.trim_low, in_ms as f64 / duration.max(FRAME_MS) as f64);
-        tx.write(self.ui.trim_high, out_ms as f64 / duration.max(FRAME_MS) as f64);
-        tx.write(self.ui.trim_label, format!("in {} out {}", tc(in_ms), tc(out_ms)));
+        tx.write(
+            self.ui.trim_low,
+            in_ms as f64 / duration.max(FRAME_MS) as f64,
+        );
+        tx.write(
+            self.ui.trim_high,
+            out_ms as f64 / duration.max(FRAME_MS) as f64,
+        );
+        tx.write(
+            self.ui.trim_label,
+            format!("in {} out {}", tc(in_ms), tc(out_ms)),
+        );
         self.redraw(tx);
     }
 
@@ -741,12 +911,18 @@ impl Editor {
             _ => return,
         };
         let key = self.project.borrow_mut().fresh_key("p");
-        self.project
-            .borrow_mut()
-            .seq
-            .insert(at, Placed { key: key.clone(), clip: clip.to_owned(), in_ms: 0, out_ms: duration });
+        self.project.borrow_mut().seq.insert(
+            at,
+            Placed {
+                key: key.clone(),
+                clip: clip.to_owned(),
+                in_ms: 0,
+                out_ms: duration,
+            },
+        );
         let row = self.seq_row(&key);
         tx.insert(&self.ui.seq, key.clone(), row);
+        self.draw_placed_still(tx, &key);
         self.place_row(tx, &key);
         self.refresh_sequence(tx);
         self.program_seek(tx);
@@ -756,7 +932,9 @@ impl Editor {
     fn move_placed(&mut self, tx: &mut kaya::Tx<'_>, key: &str, t: f64) {
         let (old, mut at) = {
             let p = self.project.borrow();
-            let Some(old) = p.seq.iter().position(|s| s.key == key) else { return };
+            let Some(old) = p.seq.iter().position(|s| s.key == key) else {
+                return;
+            };
             (old, p.boundary_near(t))
         };
         if at > old {
@@ -779,7 +957,11 @@ impl Editor {
     /// Puts a sequence row where the model has it.
     fn place_row(&self, tx: &mut kaya::Tx<'_>, key: &str) {
         let p = self.project.borrow();
-        let i = p.seq.iter().position(|s| s.key == key).expect("a placed clip in the sequence");
+        let i = p
+            .seq
+            .iter()
+            .position(|s| s.key == key)
+            .expect("a placed clip in the sequence");
         if i + 1 < p.seq.len() {
             tx.move_before(&self.ui.seq, key.to_owned(), p.seq[i + 1].key.clone());
         } else if i > 0 {
@@ -788,20 +970,31 @@ impl Editor {
     }
 
     fn trim(&mut self, tx: &mut kaya::Tx<'_>, low: u64, high: u64) {
-        let Some(key) = self.project.borrow().selected_placed.clone() else { return };
+        let Some(key) = self.project.borrow().selected_placed.clone() else {
+            return;
+        };
         {
             let mut p = self.project.borrow_mut();
-            let Some(placed) = p.seq.iter_mut().find(|s| s.key == key) else { return };
+            let Some(placed) = p.seq.iter_mut().find(|s| s.key == key) else {
+                return;
+            };
             let high = high.max(low + FRAME_MS);
             placed.in_ms = low;
             placed.out_ms = high;
         }
         let (in_ms, out_ms) = {
             let p = self.project.borrow();
-            let placed = p.seq.iter().find(|s| s.key == key).expect("the trimmed clip");
+            let placed = p
+                .seq
+                .iter()
+                .find(|s| s.key == key)
+                .expect("the trimmed clip");
             (placed.in_ms, placed.out_ms)
         };
-        tx.write(self.ui.trim_label, format!("in {} out {}", tc(in_ms), tc(out_ms)));
+        tx.write(
+            self.ui.trim_label,
+            format!("in {} out {}", tc(in_ms), tc(out_ms)),
+        );
         self.refresh_sequence(tx);
         self.program_seek(tx);
         self.save();
@@ -828,8 +1021,18 @@ impl Editor {
             }
             return;
         }
-        let source = self.project.borrow().clips.get(&placed.clip).and_then(|c| c.source.media());
-        *deck = Deck { clip: Some(placed.key.clone()), ready: false, pending_seek: Some(at), play_when_ready: false };
+        let source = self
+            .project
+            .borrow()
+            .clips
+            .get(&placed.clip)
+            .and_then(|c| c.source.media());
+        *deck = Deck {
+            clip: Some(placed.key.clone()),
+            ready: false,
+            pending_seek: Some(at),
+            play_when_ready: false,
+        };
         match source {
             Some(source) => tx.player_source(self.ui.program[k], &source),
             None => tx.clear_player(self.ui.program[k]),
@@ -848,7 +1051,11 @@ impl Editor {
     fn program_seek(&mut self, tx: &mut kaya::Tx<'_>) {
         let (found, next) = {
             let p = self.project.borrow();
-            let t = if p.playhead >= p.total() { p.total().saturating_sub(FRAME_MS) } else { p.playhead };
+            let t = if p.playhead >= p.total() {
+                p.total().saturating_sub(FRAME_MS)
+            } else {
+                p.playhead
+            };
             match p.at(t) {
                 Some((i, local)) => (Some((p.seq[i].clone(), local)), p.seq.get(i + 1).cloned()),
                 None => (None, None),
@@ -869,8 +1076,17 @@ impl Editor {
         if let Some(next) = next {
             self.load(tx, 1 - active, &next, next.in_ms);
         }
-        let name = self.project.borrow().clips.get(&placed.clip).map(|c| c.name.clone()).unwrap_or_default();
-        tx.write(self.ui.program_name, format!("program: {name} at {}", tc(local)));
+        let name = self
+            .project
+            .borrow()
+            .clips
+            .get(&placed.clip)
+            .map(|c| c.name.clone())
+            .unwrap_or_default();
+        tx.write(
+            self.ui.program_name,
+            format!("program: {name} at {}", tc(local)),
+        );
     }
 
     fn program_play(&mut self, tx: &mut kaya::Tx<'_>) {
@@ -912,8 +1128,12 @@ impl Editor {
         let k = self.active;
         let (start, placed) = {
             let p = self.project.borrow();
-            let Some(key) = self.decks[k].clip.as_deref() else { return };
-            let Some(i) = p.seq.iter().position(|s| s.key == key) else { return };
+            let Some(key) = self.decks[k].clip.as_deref() else {
+                return;
+            };
+            let Some(i) = p.seq.iter().position(|s| s.key == key) else {
+                return;
+            };
             (p.starts()[i], p.seq[i].clone())
         };
         if ms + FRAME_MS / 2 >= placed.out_ms {
@@ -923,8 +1143,17 @@ impl Editor {
         let local = ms.max(placed.in_ms);
         self.project.borrow_mut().playhead = snap((start + local - placed.in_ms) as f64);
         self.playhead_moved(tx, true);
-        let name = self.project.borrow().clips.get(&placed.clip).map(|c| c.name.clone()).unwrap_or_default();
-        tx.write(self.ui.program_name, format!("program: {name} at {}", tc(snap(local as f64))));
+        let name = self
+            .project
+            .borrow()
+            .clips
+            .get(&placed.clip)
+            .map(|c| c.name.clone())
+            .unwrap_or_default();
+        tx.write(
+            self.ui.program_name,
+            format!("program: {name} at {}", tc(snap(local as f64))),
+        );
     }
 
     /// The cut: the waiting player takes the picture at the next clip's in
@@ -933,8 +1162,12 @@ impl Editor {
         let k = self.active;
         let (end, next) = {
             let p = self.project.borrow();
-            let Some(key) = self.decks[k].clip.as_deref() else { return };
-            let Some(i) = p.seq.iter().position(|s| s.key == key) else { return };
+            let Some(key) = self.decks[k].clip.as_deref() else {
+                return;
+            };
+            let Some(i) = p.seq.iter().position(|s| s.key == key) else {
+                return;
+            };
             (p.starts()[i] + p.seq[i].len(), p.seq.get(i + 1).cloned())
         };
         tx.pause(self.ui.program[k]);
@@ -944,9 +1177,26 @@ impl Editor {
             tx.write(self.ui.playing, false);
             tx.write(self.ui.stopped, true);
             self.playhead_moved(tx, true);
-            let name = self.project.borrow().clips.get(&self.decks[k].clip.clone().and_then(|key| {
-                self.project.borrow().seq.iter().find(|s| s.key == key).map(|s| s.clip.clone())
-            }).unwrap_or_default()).map(|c| c.name.clone()).unwrap_or_default();
+            let name = self
+                .project
+                .borrow()
+                .clips
+                .get(
+                    &self.decks[k]
+                        .clip
+                        .clone()
+                        .and_then(|key| {
+                            self.project
+                                .borrow()
+                                .seq
+                                .iter()
+                                .find(|s| s.key == key)
+                                .map(|s| s.clip.clone())
+                        })
+                        .unwrap_or_default(),
+                )
+                .map(|c| c.name.clone())
+                .unwrap_or_default();
             tx.write(self.ui.program_name, format!("program: ended after {name}"));
             self.save();
             return;
@@ -961,23 +1211,43 @@ impl Editor {
         }
         let following = {
             let p = self.project.borrow();
-            let i = p.seq.iter().position(|s| s.key == next.key).expect("the next clip");
+            let i = p
+                .seq
+                .iter()
+                .position(|s| s.key == next.key)
+                .expect("the next clip");
             p.seq.get(i + 1).cloned()
         };
         if let Some(following) = following {
             self.load(tx, k, &following, following.in_ms);
         }
         self.playhead_moved(tx, true);
-        let name = self.project.borrow().clips.get(&next.clip).map(|c| c.name.clone()).unwrap_or_default();
-        tx.write(self.ui.program_name, format!("program: {name} at {}", tc(next.in_ms)));
+        let name = self
+            .project
+            .borrow()
+            .clips
+            .get(&next.clip)
+            .map(|c| c.name.clone())
+            .unwrap_or_default();
+        tx.write(
+            self.ui.program_name,
+            format!("program: {name} at {}", tc(next.in_ms)),
+        );
         self.save();
     }
 }
 
 const STAGE: kaya::Color = kaya::Color::rgb(0x16, 0x18, 0x1c);
 
-fn build(tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, project: &Rc<RefCell<Project>>, silent: bool) -> Ui {
-    tx.window(kaya::DEFAULT_WINDOW).title("Aurora Cut").size(1180.0, 760.0);
+fn build(
+    tx: &mut kaya::Tx<'_>,
+    msgs: &kaya::Messages<Msg>,
+    project: &Rc<RefCell<Project>>,
+    silent: bool,
+) -> Ui {
+    tx.window(kaya::DEFAULT_WINDOW)
+        .title("Aurora Cut")
+        .size(1180.0, 860.0);
     let bin = tx.collection::<BinRow>();
     let seq = tx.collection::<SeqRow>();
     let (playhead_at, span) = {
@@ -999,160 +1269,228 @@ fn build(tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, project: &Rc<RefCell
     let status = tx.signal("");
     let clip_player = tx.player().muted(silent).id();
     let probe = tx.player().muted(true).id();
-    let program = [tx.player().muted(silent).id(), tx.player().muted(silent).id()];
+    let program = [
+        tx.player().muted(silent).id(),
+        tx.player().muted(silent).id(),
+    ];
 
     let mut still = None;
+    let mut placed_still = None;
     let mut program_video = None;
     let mut timeline = None;
     let draw_state = project.clone();
-    let root = tx
-        .column(|tx| {
-            tx.row(|tx| {
-                tx.column(|tx| {
-                    tx.row(|tx| {
-                        let media = tx.signal("Media");
-                        tx.label(media).grow(1.0);
-                        let import = tx.button("Import…").symbol(Symbol::Add).titled().a11y_id("import").id();
-                        msgs.on_click(import, Msg::Import);
+    let desktop = kaya::capabilities().aux_windows;
+    let grow = if desktop { 1.0 } else { 0.0 };
+    let body = |tx: &mut kaya::Tx<'_>| {
+        tx.row(|tx| {
+            tx.column(|tx| {
+                tx.row(|tx| {
+                    let media = tx.signal("Media");
+                    tx.label(media).grow(1.0);
+                    let import = tx
+                        .button("Import…")
+                        .symbol(Symbol::Add)
+                        .titled()
+                        .a11y_id("import")
+                        .id();
+                    msgs.on_click(import, Msg::Import);
+                });
+                for mut row in bin.rows(tx) {
+                    let (card, still_node) = row.row(|t| {
+                        let s = t.canvas(STILL, |_| {});
+                        t.column(|t| {
+                            let name = t.label(BinRow::name());
+                            t.a11y_id(name, "clip_name");
+                            let duration = t.caption(BinRow::duration());
+                            t.a11y_id(duration, "clip_duration");
+                        });
+                        s
                     });
-                    for mut row in bin.rows(tx) {
-                        let (card, still_node) = row.row(|t| {
-                            let s = t.canvas(STILL, |_| {});
-                            t.column(|t| {
-                                let name = t.label(BinRow::name());
-                                t.a11y_id(name, "clip_name");
-                                let duration = t.caption(BinRow::duration());
-                                t.a11y_id(duration, "clip_duration");
-                            });
-                            s
-                        });
-                        row.a11y_id(card, "clip");
-                        row.a11y_id(still_node, "still");
-                        row.filled(card, Tint::Neutral);
-                        row.selected(card, BinRow::selected());
-                        row.on_activate(card, msgs, Msg::PickBin);
-                        row.draggable(card).text(BinRow::drag()).allow(Op::Copy).declare();
-                        still = Some(still_node);
-                    }
-                    tx.label(status).a11y_id("status");
-                    tx.column(|tx| {
-                        tx.label(clip_name).a11y_id("clip_monitor_name");
-                        tx.video(clip_player).a11y_label("Clip monitor").a11y_id("clip_monitor");
-                        tx.row(|tx| {
-                            let play = tx.button("Play").symbol(Symbol::Play).titled().a11y_id("clip_play").id();
-                            msgs.on_click(play, Msg::ClipPlay);
-                            let append = tx.button("Append to Timeline").symbol(Symbol::Add).titled().a11y_id("append").id();
-                            msgs.on_click(append, Msg::Append);
-                        });
-                    })
-                    .ground_gradient(STAGE)
-                    .a11y_id("clip_stage");
-                })
-                .grow(1.0)
-                .a11y_id("media");
+                    row.a11y_id(card, "clip");
+                    row.a11y_id(still_node, "still");
+                    row.filled(card, Tint::Neutral);
+                    row.selected(card, BinRow::selected());
+                    row.on_activate(card, msgs, Msg::PickBin);
+                    row.draggable(still_node)
+                        .text(BinRow::drag())
+                        .allow(Op::Copy)
+                        .declare();
+                    still = Some(still_node);
+                }
+                tx.label(status).a11y_id("status");
                 tx.column(|tx| {
-                    tx.layers(|tx| {
-                        program_video =
-                            Some(tx.video(program[0]).a11y_label("Program monitor").a11y_id("program_monitor").id());
-                        tx.row(|tx| {
-                            tx.label(program_tc).a11y_id("program_tc");
-                        })
-                        .filled(Tint::Overlay)
-                        .place(Place::TopLeading)
-                        .a11y_id("program_overlay");
-                    })
-                    .inset(8.0)
-                    .a11y_id("program_stack");
-                    tx.label(program_name).a11y_id("program_name");
+                    tx.label(clip_name).a11y_id("clip_monitor_name");
+                    tx.video(clip_player)
+                        .a11y_label("Clip monitor")
+                        .a11y_id("clip_monitor");
                     tx.row(|tx| {
                         let play = tx
                             .button("Play")
                             .symbol(Symbol::Play)
                             .titled()
-                            .hidden(playing)
-                            .a11y_id("program_play")
+                            .a11y_id("clip_play")
                             .id();
-                        msgs.on_click(play, Msg::ProgramPlay);
-                        let pause = tx
-                            .button("Pause")
-                            .symbol(Symbol::Pause)
+                        msgs.on_click(play, Msg::ClipPlay);
+                        let append = tx
+                            .button("Append to Timeline")
+                            .symbol(Symbol::Add)
                             .titled()
-                            .hidden(stopped)
-                            .a11y_id("program_pause")
+                            .a11y_id("append")
                             .id();
-                        msgs.on_click(pause, Msg::ProgramPlay);
+                        msgs.on_click(append, Msg::Append);
                     });
                 })
-                .grow(1.0)
                 .ground_gradient(STAGE)
-                .a11y_id("program_stage");
+                .a11y_id("clip_stage");
             })
-            .stack_when(kaya::SizeClass::Compact)
-            .a11y_id("top");
-            tx.row(|tx| {
-                timeline = Some(
-                    tx.canvas(TIMELINE)
-                        .grow(1.0)
-                        .a11y_id("timeline")
-                        .a11y_label("Timeline")
-                        .accepts(&[Accepts::Text])
-                        .drop_target(&[Op::Copy, Op::Move])
-                        .on_draw(msgs, move |d, size| draw_timeline(d, size, &draw_state.borrow()))
-                        .id(),
-                );
-            });
-            tx.row(|tx| {
-                let field = tx
-                    .number_field_bound(playhead_frames)
-                    .format(kaya::fmt::NumberFormat::Timecode(rate()))
-                    .a11y_label("Playhead timecode")
-                    .a11y_id("playhead_tc")
-                    .id();
-                msgs.on_commit(field, Msg::PlayheadTyped);
-                let s = tx.slider_bound(0.0, 1.0, playhead_frac).grow(1.0).a11y_label("Playhead").a11y_id("playhead").id();
-                msgs.on_value(s, Msg::Playhead);
-            });
-            tx.row(|tx| {
-                let caption = tx.signal("Zoom");
-                tx.caption(caption);
-                let z = tx.slider(2.0, 20.0, span).step(1.0).grow(1.0).a11y_label("Zoom").a11y_id("zoom").id();
-                msgs.on_value(z, Msg::Zoom);
-                tx.caption(zoom_label).a11y_id("zoom_span");
-            });
-            tx.row(|tx| {
-                let caption = tx.signal("Trim");
-                tx.caption(caption);
-                let r = tx
-                    .range_bound(0.0, 1.0, trim_low, trim_high)
-                    .grow(1.0)
-                    .a11y_label("Trim")
-                    .a11y_id("trim")
-                    .id();
-                msgs.on_range(r, Msg::Trim);
-                msgs.on_range_commit(r, Msg::TrimCommit);
-                tx.caption(trim_label).a11y_id("trim_points");
-            });
-            for mut row in seq.rows(tx) {
-                let (item, _) = row.row(|t| {
-                    let name = t.label(SeqRow::name());
-                    t.a11y_id(name, "placed_name");
-                    let start = t.caption(SeqRow::start());
-                    t.a11y_id(start, "placed_start");
-                    let points = t.caption(SeqRow::points());
-                    t.a11y_id(points, "placed_points");
+            .grow(grow)
+            .a11y_id("media");
+            tx.column(|tx| {
+                tx.layers(|tx| {
+                    program_video = Some(
+                        tx.video(program[0])
+                            .a11y_label("Program monitor")
+                            .a11y_id("program_monitor")
+                            .id(),
+                    );
+                    tx.row(|tx| {
+                        tx.label(program_tc).a11y_id("program_tc");
+                    })
+                    .filled(Tint::Overlay)
+                    .place(Place::TopLeading)
+                    .a11y_id("program_overlay");
+                })
+                .inset(8.0)
+                .a11y_id("program_stack");
+                tx.label(program_name).a11y_id("program_name");
+                tx.row(|tx| {
+                    let play = tx
+                        .button("Play")
+                        .symbol(Symbol::Play)
+                        .titled()
+                        .hidden(playing)
+                        .a11y_id("program_play")
+                        .id();
+                    msgs.on_click(play, Msg::ProgramPlay);
+                    let pause = tx
+                        .button("Pause")
+                        .symbol(Symbol::Pause)
+                        .titled()
+                        .hidden(stopped)
+                        .a11y_id("program_pause")
+                        .id();
+                    msgs.on_click(pause, Msg::ProgramPlay);
                 });
-                row.a11y_id(item, "placed");
-                row.selected(item, SeqRow::selected());
-                row.on_activate(item, msgs, Msg::PickPlaced);
-                row.draggable(item).text(SeqRow::drag()).allow(Op::Move).declare();
-            }
+            })
+            .grow(grow)
+            .ground_gradient(STAGE)
+            .a11y_id("program_stage");
         })
-        .id();
+        .axis(if desktop {
+            kaya::Axis::Horizontal
+        } else {
+            kaya::Axis::Vertical
+        })
+        .a11y_id("top");
+        {
+            timeline = Some(
+                tx.canvas(TIMELINE)
+                    .fill(true)
+                    .a11y_id("timeline")
+                    .a11y_label("Timeline")
+                    .accepts(&[Accepts::Text])
+                    .drop_target(&[Op::Copy, Op::Move])
+                    .on_draw(msgs, move |d, size| {
+                        draw_timeline(d, size, &draw_state.borrow())
+                    })
+                    .id(),
+            );
+        }
+        tx.row(|tx| {
+            let field = tx
+                .number_field_bound(playhead_frames)
+                .format(kaya::fmt::NumberFormat::Timecode(rate()))
+                .a11y_label("Playhead timecode")
+                .a11y_id("playhead_tc")
+                .id();
+            msgs.on_commit(field, Msg::PlayheadTyped);
+            let s = tx
+                .slider_bound(0.0, 1.0, playhead_frac)
+                .grow(1.0)
+                .a11y_label("Playhead")
+                .a11y_id("playhead")
+                .id();
+            msgs.on_value(s, Msg::Playhead);
+        });
+        tx.row(|tx| {
+            let caption = tx.signal("Zoom");
+            tx.caption(caption);
+            let z = tx
+                .slider(2.0, 20.0, span)
+                .step(1.0)
+                .grow(1.0)
+                .a11y_label("Zoom")
+                .a11y_id("zoom")
+                .id();
+            msgs.on_value(z, Msg::Zoom);
+            tx.caption(zoom_label).a11y_id("zoom_span");
+        });
+        tx.row(|tx| {
+            let caption = tx.signal("Trim");
+            tx.caption(caption);
+            let r = tx
+                .range_bound(0.0, 1.0, trim_low, trim_high)
+                .grow(1.0)
+                .a11y_label("Trim")
+                .a11y_id("trim")
+                .id();
+            msgs.on_range(r, Msg::Trim);
+            msgs.on_range_commit(r, Msg::TrimCommit);
+            tx.caption(trim_label).a11y_id("trim_points");
+        });
+        let rows = seq.rows(tx);
+        let list = rows.id();
+        for mut row in rows {
+            let (item, handle) = row.row(|t| {
+                let handle = t.canvas(STILL, |_| {});
+                let name = t.label(SeqRow::name());
+                t.a11y_id(name, "placed_name");
+                let start = t.caption(SeqRow::start());
+                t.a11y_id(start, "placed_start");
+                let points = t.caption(SeqRow::points());
+                t.a11y_id(points, "placed_points");
+                handle
+            });
+            // The still is the drag handle: an activatable row starts no
+            // drag on Android (docs/traps.md, Aurora Cut's drags).
+            row.a11y_id(handle, "placed_still");
+            placed_still = Some(handle);
+            row.a11y_id(item, "placed");
+            row.selected(item, SeqRow::selected());
+            row.on_activate(item, msgs, Msg::PickPlaced);
+            row.draggable(handle)
+                .text(SeqRow::drag())
+                .allow(Op::Move)
+                .declare();
+        }
+        tx.a11y_id(list, "sequence");
+    };
+    // The phones' one screen scrolls; the desktops' window holds it all
+    // (docs/video-editor-plan.md §9.2).
+    let root = if desktop {
+        tx.column(body).a11y_id("editor").id()
+    } else {
+        tx.scroll(|tx| {
+            tx.column(body).a11y_id("editor");
+        })
+        .id()
+    };
     tx.mount(root);
     Ui {
         bin,
         seq,
         still: still.expect("the bin's template declared its still"),
+        placed_still: placed_still.expect("the sequence's template declared its still"),
         timeline: timeline.expect("the timeline canvas"),
         playhead_at: playhead_frac,
         playhead_frames,

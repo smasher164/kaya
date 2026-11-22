@@ -22120,3 +22120,58 @@ paused, and the same with 0 rendered after playing to `ended`, while
 file are read by MediaMetadataRetriever and are fine (media_reader). cut_bin
 therefore reads the clip monitor's picture on Red; a scene that wants the
 Bands picture on Android cannot have it from a player on this pool.
+
+
+## Aurora Cut's timeline, drags and trim on five lanes (measured 2026-11-22)
+
+**GTK's slider said value-changed for the app's own bounds.** A slider built
+with a minimum above 1 (the editor's zoom, 2 to 20 s) reached the app as a
+change to 2: `set_lower` leaves the adjustment's value alone, and the
+`set_increments` that follows reconfigures the adjustment, clamps the value to
+the new lower bound and emits `value-changed` outside the quiet guard.
+Measured by printing the handler: `value 2 quiet false lower 2 upper 20`. The
+Min, Max and Step arms now apply under `apply_quiet` (crates/kaya/src/gtk.rs).
+GUARD: cut_timeline's `expect label@zoom_span "6 s"` on both linux protocols.
+
+**GTK's AT-SPI rank counted buttons the bus never lists.** The timecode
+number field's two step buttons are GtkButtons whose accessible role is none,
+so the bus publishes no Button for them, while `atspi_rank` counted them: every
+activatable row after the field read the bus's button two places on (`the
+bus's button #8: selectable false`). Measured by listing both sides: kaya's
+walk had `6 GtkButton None`, `7 GtkButton None` where the bus had the rows.
+`atspi_role_of` now answers no role for a widget whose role is none or
+presentation. GUARD: cut_trim's `expect_selected row@placed[...]` on linux.
+
+**A GTK canvas squeezed below its viewbox stays there.** The canvas's minimum
+is 0 and its natural size is its last raster; a redraw canvas given less
+height in a tight window (the x11 window 750 tall under 760 asked) was redrawn
+at that height (24 pt), and its natural size followed. The editor's window is
+860 tall, inside the lane's 1600x1000 screen. GUARD: cut_timeline's inks,
+which read fractions of the canvas's box.
+
+**SwiftUI dropped a drop target's surface when it rebuilt the view.** A
+redraw canvas is a new view at each drawing: SwiftUI made the replacement,
+then UPDATED the old representable (which registered itself again) and then
+dismantled it, removing the registration, so the drag verb read `widget 31 is
+not a drop destination` with `dropOps 3` on the node. The registry now keeps
+every live surface of a node and answers the newest (`kayaDragSurfaceLive` in
+swift/KayaSwiftUI.swift, both platforms). Watched red before the fix: cut_drag
+on the mac. GUARD: cut_drag on the mac and iOS.
+
+**WinUI took DropCompleted inside an apply.** `MediaPlayer.SetSource` is a
+cross-apartment call that pumps the STA, and the drag's DropCompleted arrived
+inside it while the transaction drain held CORE: `RefCell already mutably
+borrowed`, the process aborted. The cause was named by a hand run with
+`RUST_BACKTRACE=1` and the release build's PDB copied beside the exe (the lane
+ships none, so the leg log names only std's `local.rs:673`): frame 7
+`wire_dnd::closure$1` at the DropCompleted handler, frame 45
+`MediaPlayer::SetSource` under `drain_transactions`. `drag_ended_when_free`
+defers the source's report until the core is free, and every unconditional
+CORE borrow in the WinUI arm now goes through `with_core_mut`, which names its
+caller when the core is already borrowed. GUARD: cut_drag_rust.
+
+**A placed clip's handle is below a phone's window.** On the phones the
+editor is one stacked screen; the sequence's rows sit below the window when
+the drag would start, so Android's injected press finds nothing (`started=0`).
+The Android lane drops that one drag (tools/lib/lanes/android.py); the
+other four lanes run it, the bin's drag runs everywhere.

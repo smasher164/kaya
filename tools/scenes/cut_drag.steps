@@ -1,0 +1,24 @@
+# Aurora Cut's drags (docs/video-editor-plan.md §9.1, §9.4; docs/dnd-plan.md
+# D1, a drop's point): the timeline is ONE magnetic storyline, so a clip
+# dropped on the canvas is inserted at the edit point nearest the drop. The
+# canvas shows six seconds with the playhead at its centre, so with the
+# playhead at 0 a drop 10% across lands 2.4 s before the start.
+expect_title "Aurora Cut"
+expect label@clip_duration[bands] "00:00:02:00"
+click row@clip[red]
+click button@append
+click row@clip[bands]
+click button@append
+drag canvas@still[bands] to canvas@timeline at 10%
+expect_drop_at canvas@timeline 10%
+expect label@placed_start[p3] "00:00:00:00"
+expect label@placed_start[p1] "00:00:02:00"
+expect label@placed_start[p2] "00:00:04:00"
+# The playhead at 4 s puts the sequence's end (6 s) at 83%; a placed clip
+# dropped at 90% moves to the end.
+set_value slider@playhead 0.6667
+expect number_field@playhead_tc "00:00:04:00"
+drag canvas@placed_still[p3] to canvas@timeline at 90%
+expect_drop_at canvas@timeline 90%
+expect label@placed_start[p1] "00:00:00:00"
+expect label@placed_start[p3] "00:00:04:00"

@@ -1,0 +1,43 @@
+# Aurora Cut's timeline (docs/video-editor-plan.md §9.1, §9.4): Append to
+# Timeline places the clip monitor's clip at the sequence's end; the
+# timeline is one canvas, the playhead fixed at its centre with the sequence
+# moving under it, drawn as the clips' filmstrips over their waveforms. The
+# canvas is drawn at the size it is given, so every read is a fraction of
+# its box: V1's filmstrip at 36% of its height, A1's waveform at 79%.
+expect_title "Aurora Cut"
+expect label@clip_duration[bands] "00:00:02:00"
+click row@clip[red]
+click button@append
+click row@clip[bands]
+click button@append
+expect label@placed_name[p1] "Red"
+expect label@placed_start[p1] "00:00:00:00"
+expect label@placed_name[p2] "Bands"
+expect label@placed_start[p2] "00:00:02:00"
+expect label@placed_points[p2] "in 00:00:00:00 out 00:00:02:00"
+# Six seconds across, the playhead at 0 in the middle: Red from 50% to 83%,
+# nothing before 0, and the playhead's line over the middle.
+expect label@zoom_span "6 s"
+expect_ink canvas@timeline "66,36 = light C83C1E dark C83C1E"
+expect_ink canvas@timeline "66,79 = light D2E3F7 dark 212A35"
+expect_ink canvas@timeline "25,36 = light FFFFFF dark 16181C"
+expect_ink canvas@timeline "50,50 = light D93A2B dark FF6B5E"
+# The playhead slider is the sequence's length, 4 s; 0.62 of it is 2.48 s.
+set_value slider@playhead 0.62
+expect number_field@playhead_tc "00:00:02:12"
+expect label@program_tc "00:00:02:12"
+# Twelve seconds across: Red's waveform from 29% to 46%, Bands to 63%, then
+# nothing (a filmstrip tile here is a P-frame, whose decode differs by a few
+# units on GStreamer; the waveform's fill does not).
+set_value slider@zoom 12
+expect label@zoom_span "12 s"
+expect_ink canvas@timeline "35,79 = light D2E3F7 dark 212A35"
+expect_ink canvas@timeline "80,36 = light FFFFFF dark 16181C"
+# The playhead typed as timecode, one frame exact.
+click number_field@playhead_tc
+set_text number_field@playhead_tc ""
+expect_focused number_field@playhead_tc
+type "00:00:01:05"
+press return
+expect number_field@playhead_tc "00:00:01:05"
+expect label@program_tc "00:00:01:05"

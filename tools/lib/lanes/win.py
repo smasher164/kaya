@@ -83,6 +83,8 @@ OFF_SCENES = {"chatkeyboard": "Windows has no software keyboard on this lane (do
 # matrix can leave them (the maintainer, 2026-09-06: the drags are what
 # make a matrix long).
 EXCLUSIVE = {"dnd_rust", "dnd_python", "dnd_js", "dnd_go", "dnd_csharp", "dnd_java",
+             # Aurora Cut drags onto its timeline with the real mouse, dnd_rust's reason.
+             "cut_drag_rust",
              "dndwitness_rust", "dndforeign_rust",
              # notes types three seconds after launch, while a pooled
              # neighbour's window is still taking the foreground; twice
@@ -427,6 +429,8 @@ ORDER = [
      # own Slider, and a nudge is one arrow key to a focused thumb, the
      # number field's Tab one control over (docs/range-plan.md §5).
      "range_rust", "range_python", "range_js", "range_go", "range_csharp", "range_java",
+     # Aurora Cut's trim range, for the range's reason (docs/video-editor-plan.md §9.4).
+     "cut_trim_rust",
     "tooltips_rust", "tooltips_python", "tooltips_js", "tooltips_go", "tooltips_csharp", "tooltips_java",
      # The sheet pool: the modal Popup and the close button's own route,
      # no real mouse and no OS-global key (docs/sheet-plan.md U1).
@@ -707,6 +711,9 @@ ORDER = [
      "dnd_rust",
     ],
     [
+     "cut_drag_rust",
+    ],
+    [
      "dnd_python",
     ],
     [
@@ -799,6 +806,10 @@ ORDER = [
     # measured committing mid-scene in five pooled runs.
     [
      "timecode_rust",
+    ],
+    # Aurora Cut's timeline types its playhead as timecode: the number field's rule.
+    [
+     "cut_timeline_rust",
     ],
     [
      "timecode_python",
@@ -1145,7 +1156,8 @@ GUEST_STEM = {"restorefresh": "restore", "listdetail": "split", "formatde": "for
               "music_headerdark": "music", "music_dock": "music", "music_dockdark": "music", "music_artist": "music",
               "music_artistdark": "music", "music_search": "music", "music_context": "music",
               "music_restore": "music",
-              "richdocax": "richdoc", "cut_bin": "cut"}
+              "richdocax": "richdoc", "cut_bin": "cut", "cut_timeline": "cut",
+              "cut_drag": "cut", "cut_trim": "cut"}
 
 # THE MEDIA SUITE'S SERVER (docs/media-plan.md §7a): the VM reaches the host
 # over UTM's bridge, so the runner binds it there, on this lane's own port,

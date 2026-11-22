@@ -1723,6 +1723,18 @@ impl Drop for CoreState {
     }
 }
 
+/// The core, borrowed by a handler that cannot run without it. A second
+/// borrow names its caller, which `LocalKey::with_borrow_mut`'s own panic
+/// does not (docs/traps.md, Aurora Cut's drag on Windows).
+#[track_caller]
+pub(crate) fn with_core_mut<R>(f: impl FnOnce(&mut Option<CoreState>) -> R) -> R {
+    let at = std::panic::Location::caller();
+    CORE.with(|slot| match slot.try_borrow_mut() {
+        Ok(mut core) => f(&mut core),
+        Err(_) => panic!("kaya: winui needed the core at {at} while it was already borrowed"),
+    })
+}
+
 thread_local! {
     static CORE: RefCell<Option<CoreState>> = const { RefCell::new(None) };
     /// Whether the two presentation edges are wired yet
@@ -2066,7 +2078,7 @@ fn schedule_window_metrics() {
     };
     let handler = DispatcherQueueHandler::new(move || {
         WINDOW_METRICS_DUE.set(false);
-        CORE.with_borrow_mut(|core| {
+        with_core_mut(|core| {
             if let Some(core) = core.as_mut() {
                 report_window_metrics(core);
             }
@@ -2096,7 +2108,7 @@ fn with_core_now_or_soon(f: impl Fn(&mut CoreState) -> windows_core::Result<()> 
     }
     let Some(dispatcher) = DISPATCHER.get() else { return };
     let handler = DispatcherQueueHandler::new(move || {
-        CORE.with_borrow_mut(|core| {
+        with_core_mut(|core| {
             if let Some(core) = core.as_mut() {
                 let _ = f(core);
             }
@@ -2119,7 +2131,7 @@ fn schedule_canvas_tracks() {
     };
     let handler = DispatcherQueueHandler::new(move || {
         CANVAS_TRACKS_DUE.set(false);
-        CORE.with_borrow_mut(|core| {
+        with_core_mut(|core| {
             if let Some(core) = core.as_mut() {
                 report_canvas_tracks(core);
             }
@@ -2172,7 +2184,7 @@ fn drive_frame(time: f64) {
 }
 
 fn drain_transactions() {
-    CORE.with_borrow_mut(|core| {
+    with_core_mut(|core| {
         let Some(core) = core.as_mut() else { return };
         // THE UNWIND STOPS HERE: every route in is a XAML callback — the
         // DispatcherQueue handler above, the WNDPROC — and none of them
@@ -4496,7 +4508,7 @@ fn remeasure_when_loaded(child: WidgetId, element: &FrameworkElement) -> windows
         return Ok(());
     }
     let handler = RoutedEventHandler::new(move |_, _| {
-        CORE.with_borrow_mut(|core| {
+        with_core_mut(|core| {
             let Some(core) = core.as_mut() else { return Ok(()) };
             // THROUGH THE SAME BODY THE TEXT ARMS USE, which is what keeps a
             // TABLE's stamped row out of it: a reindex there replaces the
@@ -5307,7 +5319,7 @@ fn schedule_report(id: u64) {
                     }
                 }
             });
-            CORE.with_borrow_mut(|core| {
+            with_core_mut(|core| {
                 if let Some(core) = core.as_mut() {
                     table_settle(core, id);
                 }
@@ -6903,7 +6915,7 @@ fn mount_entry(
     let host = core.nav_entries[&entry_id].window;
     let handler = RoutedEventHandler::new(move |_, _| {
         // Fires from the message loop, never under an apply borrow.
-        CORE.with_borrow_mut(|core| {
+        with_core_mut(|core| {
             let Some(core) = core.as_mut() else { return Ok(()) };
             user_back(core, host)
         })
@@ -6976,7 +6988,7 @@ fn open_sheet_popup(core: &mut CoreState, sheet_id: u64) -> windows_core::Result
             if !std::mem::take(&mut *armed.lock().unwrap()) {
                 return Ok(());
             }
-            CORE.with_borrow_mut(|core| {
+            with_core_mut(|core| {
                 let Some(core) = core.as_mut() else { return Ok(()) };
                 if core.sheets.contains_key(&sheet_id) {
                     open_sheet_popup(core, sheet_id)?;
@@ -7106,7 +7118,7 @@ fn refresh_sections(core: &mut CoreState, window: u64) -> windows_core::Result<(
             bindings::Microsoft::UI::Xaml::Controls::NavigationViewBackRequestedEventArgs,
         >::new(move |_, _| {
             // Fires from the message loop, never under an apply borrow.
-            CORE.with_borrow_mut(|core| {
+            with_core_mut(|core| {
                 let Some(core) = core.as_mut() else { return Ok(()) };
                 user_back(core, window)
             })
@@ -7151,7 +7163,7 @@ fn refresh_sections(core: &mut CoreState, window: u64) -> windows_core::Result<(
                 // Fires from the message loop, never under an apply
                 // borrow.
                 let mut emit = false;
-                CORE.with_borrow_mut(|core| {
+                with_core_mut(|core| {
                     let Some(core) = core.as_mut() else { return };
                     if core.selected_sections.get(&window) == Some(&sid) {
                         return;
@@ -10672,7 +10684,7 @@ fn ensure_key_hook() {
 /// item's identity and the noun of the attachment whose copy fired. Disabled
 /// items — the inherited AND — stay inert.
 fn menu_user_activate(item: u64, attachment: MenuAttachment) {
-    CORE.with_borrow_mut(|core| {
+    with_core_mut(|core| {
         let Some(core) = core.as_mut() else { return };
         // Echo doctrine belt: no programmatic write path raises Click on these
         // controls (the MENU PROBE verifies), but the apply guard keeps one
@@ -11943,6 +11955,33 @@ fn hide_drop_line() {
     });
 }
 
+/// The source's `drag_ended`, told once the core is free: DropCompleted can
+/// arrive inside a COM call an apply makes (MediaPlayer.SetSource pumps the
+/// STA), with the core still borrowed (docs/traps.md, Aurora Cut's drag on
+/// Windows).
+fn drag_ended_when_free(id: u64, operation: u32) {
+    let told = CORE.with(|slot| match slot.try_borrow() {
+        Ok(core) => {
+            if let Some(core) = core.as_ref() {
+                if let Some(tag) = source_tag(core, id) {
+                    emit_drag_ended(core, &tag, operation);
+                }
+            }
+            true
+        }
+        Err(_) => false,
+    });
+    if told {
+        return;
+    }
+    let Some(dispatcher) = DISPATCHER.get() else { return };
+    let handler = DispatcherQueueHandler::new(move || {
+        drag_ended_when_free(id, operation);
+        Ok(())
+    });
+    let _ = dispatcher.0.TryEnqueue(&handler);
+}
+
 /// Attach a widget's drag and drop handlers ONCE: WinRT events have no
 /// idempotent add, so a re-declaration must not stack a second copy of
 /// every handler.
@@ -11998,13 +12037,7 @@ fn wire_dnd(core: &mut CoreState, id: u64) -> windows_core::Result<()> {
             );
             HOVER_SAID.set(None);
             hide_drop_line();
-            CORE.with_borrow(|core| {
-                if let Some(core) = core.as_ref() {
-                    if let Some(tag) = source_tag(core, id) {
-                        emit_drag_ended(core, &tag, operation);
-                    }
-                }
-            });
+            drag_ended_when_free(id, operation);
             Ok(())
         },
     ))?;
@@ -14064,7 +14097,7 @@ fn rich_scene(what: &'static str, f: impl FnOnce(&mut CoreState) + Send + 'stati
     let cell = std::sync::Mutex::new(Some(f));
     let handler = DispatcherQueueHandler::new(move || {
         if let Some(f) = cell.lock().unwrap().take() {
-            CORE.with_borrow_mut(|core| {
+            with_core_mut(|core| {
                 if let Some(core) = core.as_mut() {
                     f(core);
                 }
@@ -14086,7 +14119,7 @@ fn rich_note_edit(widget: u64, field: &RichEditBox, text: &str, sink: &OccSink, 
     if !rich_is_on(widget) {
         return false;
     }
-    CORE.with_borrow_mut(|core| {
+    with_core_mut(|core| {
         let Some(core) = core.as_mut() else { return };
         let edit = core.scene.note_rich_text(WidgetId(widget), text);
         if let Some(edit) = &edit {
@@ -14866,7 +14899,7 @@ fn range_spelling(text: &str, ranges: &[(i32, i32)]) -> String {
 /// whether it is FOCUSED. `with_borrow_mut` and not a deferred hop: a bank a
 /// tick later could arrive AFTER the routing question that depends on it.
 fn bank_text_changed(id: u64, text: &str) -> bool {
-    CORE.with_borrow_mut(|core| {
+    with_core_mut(|core| {
         let Some(core) = core.as_mut() else { return false };
         bank_text_changed_on(core, id, text)
     })
@@ -15285,7 +15318,7 @@ fn info_bar_take(window: u64) -> Option<u64> {
 fn info_bar_answer(id: u64, pressed: bool) {
     let Some(dispatcher) = DISPATCHER.get() else { return };
     let handler = DispatcherQueueHandler::new(move || {
-        CORE.with_borrow_mut(|core| {
+        with_core_mut(|core| {
             let Some(core) = core.as_mut() else { return Ok(()) };
             if pressed {
                 for op in core.scene.toast_action(crate::protocol::ToastId(id)) {
@@ -15399,7 +15432,7 @@ fn info_bar_present(core: &mut CoreState, spec: crate::protocol::ToastSpec) -> w
         let cell = std::sync::Mutex::new(Some(spec));
         root.Loaded(&RoutedEventHandler::new(move |_, _| {
             if let Some(spec) = cell.lock().unwrap().take() {
-                CORE.with_borrow_mut(|core| {
+                with_core_mut(|core| {
                     let core = core.as_mut().expect("core state initialized");
                     let _ = apply(core, ApplyOp::PresentToast(spec));
                 });
@@ -18469,13 +18502,13 @@ fn apply(core: &mut CoreState, op: ApplyOp) -> windows_core::Result<()> {
                     return Ok(());
                 }
                 args.SetHandled(true)?;
-                CORE.with_borrow_mut(|core| {
+                with_core_mut(|core| {
                     let Some(core) = core.as_mut() else { return Ok(()) };
                     user_cancel_sheet(core, sid)
                 })
             }))?;
             close.Click(&RoutedEventHandler::new(move |_, _| {
-                CORE.with_borrow_mut(|core| {
+                with_core_mut(|core| {
                     let Some(core) = core.as_mut() else { return Ok(()) };
                     user_cancel_sheet(core, sid)
                 })
@@ -19152,7 +19185,7 @@ fn apply(core: &mut CoreState, op: ApplyOp) -> windows_core::Result<()> {
                 let cell = std::sync::Mutex::new(Some(spec));
                 let handler = RoutedEventHandler::new(move |_, _| {
                     if let Some(spec) = cell.lock().unwrap().take() {
-                        CORE.with_borrow_mut(|core| {
+                        with_core_mut(|core| {
                             let core = core.as_mut().expect("core state initialized");
                             let _ = apply(core, ApplyOp::PresentAlert(spec));
                         });
@@ -21142,7 +21175,7 @@ pub(crate) fn run_core(occ_tx: OccSink, tx_rx: Receiver<Transaction>) -> i32 {
     // destructors still run during process::exit on Windows, and releasing
     // XAML COM objects into the dead apartment is an access violation.
     // Announce shutdown, then leak the COM references.
-    CORE.with_borrow_mut(|core| {
+    with_core_mut(|core| {
         if let Some(core) = core.take() {
             core.occurrences.send(Occurrence::Shutdown);
             std::mem::forget(core);
@@ -22386,7 +22419,7 @@ fn schedule_session_idle() {
             schedule_session_idle();
             return Ok(());
         }
-        CORE.with_borrow_mut(|core| {
+        with_core_mut(|core| {
             if let Some(core) = core.as_mut() {
                 report_session_facets(core);
             }
@@ -22588,7 +22621,7 @@ fn fullscreen_dress() -> bool {
     let Some(window) = window else { return false };
     if let Some(dispatcher) = DISPATCHER.get() {
         let handler = DispatcherQueueHandler::new(move || {
-            CORE.with_borrow_mut(|core| -> windows_core::Result<()> {
+            with_core_mut(|core| -> windows_core::Result<()> {
                 let Some(core) = core.as_mut() else { return Ok(()) };
                 let target = winui_window(core, window)?;
                 let now = presenter_fullscreen(&target)?;
@@ -23099,7 +23132,7 @@ fn setup(occ_tx: OccSink, tx_rx: Receiver<Transaction>) -> windows_core::Result<
     }
 
 
-    CORE.with_borrow_mut(|core| {
+    with_core_mut(|core| {
         *core = Some(CoreState {
             inset: 16.0,
             container_insets: HashMap::new(),
@@ -23383,7 +23416,7 @@ mod info_bar_ear {
 /// whole dispatched call, and a nested one aborts the process.
 #[cfg(feature = "harness")]
 fn flush_before_hop() {
-    CORE.with_borrow_mut(|core| {
+    with_core_mut(|core| {
         if let Some(core) = core.as_mut() {
             let _ = flush_tracks(core);
         }
@@ -23510,7 +23543,7 @@ impl WinUiStage {
         let handler = DispatcherQueueHandler::new(move || {
             if let Some((f, tx)) = cell.lock().unwrap().take() {
                 flush_before_hop();
-                CORE.with_borrow_mut(|core| {
+                with_core_mut(|core| {
                     let core = core.as_mut().expect("core state initialized");
                     let _ = tx.send(f(core));
                 });
@@ -24313,7 +24346,7 @@ impl WinUiStage {
         let handler = DispatcherQueueHandler::new(move || {
             if let Some((f, tx)) = cell.lock().unwrap().take() {
                 flush_before_hop();
-                CORE.with_borrow_mut(|core| {
+                with_core_mut(|core| {
                     let core = core.as_mut().expect("core state initialized");
                     let _ = tx.send(f(core));
                 });
@@ -31874,7 +31907,7 @@ impl crate::harness::Stage for WinUiStage {
                 }
                 let queue = DispatcherQueue::GetForCurrentThread()?;
                 let handler = DispatcherQueueHandler::new(move || {
-                    CORE.with_borrow_mut(|core| {
+                    with_core_mut(|core| {
                         let Some(core) = core.as_mut() else { return Ok(()) };
                         user_back(core, window)
                     })
@@ -37042,7 +37075,7 @@ mod images {
         let cell = std::sync::Mutex::new(Some(f));
         let handler = DispatcherQueueHandler::new(move || {
             let Some(f) = cell.lock().ok().and_then(|mut f| f.take()) else { return Ok(()) };
-            CORE.with_borrow_mut(|core| {
+            crate::winui::with_core_mut(|core| {
                 if let Some(core) = core.as_mut() {
                     if let Err(e) = f(core) {
                         eprintln!("kaya: winui image: {}", e.message());

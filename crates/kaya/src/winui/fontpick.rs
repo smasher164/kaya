@@ -354,7 +354,7 @@ pub(super) fn present(core: &mut CoreState, spec: crate::protocol::FontDialogSpe
         let cell = std::sync::Mutex::new(Some(spec));
         root.Loaded(&RoutedEventHandler::new(move |_, _| {
             if let Some(spec) = cell.lock().unwrap().take() {
-                CORE.with_borrow_mut(|core| {
+                super::with_core_mut(|core| {
                     let core = core.as_mut().expect("core state initialized");
                     if let Err(e) = present(core, spec) {
                         crate::fault::report(format!("kaya: presenting the font picker once the window loaded failed: {e}"));

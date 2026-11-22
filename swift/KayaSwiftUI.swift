@@ -3102,6 +3102,25 @@ struct KayaDragPayload {
     /// only, like every registry here; the `drag` verb drives the real arms
     /// through it (docs/dnd-plan.md D10).
     nonisolated(unsafe) var kayaDragSurfaces: [UInt64: KayaDragDropView] = [:]
+    /// Every live surface of a node, newest last: SwiftUI makes a view's
+    /// replacement and can update the old one before dismantling it, so the
+    /// registry answers the newest one alive (docs/traps.md, the redrawn
+    /// canvas that lost its drop surface).
+    nonisolated(unsafe) var kayaDragSurfaceLive: [UInt64: [KayaDragDropView]] = [:]
+    func kayaDragSurfaceMade(_ id: UInt64, _ view: KayaDragDropView) {
+        kayaDragSurfaceLive[id, default: []].append(view)
+        kayaDragSurfaces[id] = view
+    }
+    func kayaDragSurfaceGone(_ id: UInt64, _ view: KayaDragDropView) {
+        var live = kayaDragSurfaceLive[id] ?? []
+        live.removeAll { $0 === view }
+        kayaDragSurfaceLive[id] = live.isEmpty ? nil : live
+        if let newest = live.last {
+            kayaDragSurfaces[id] = newest
+        } else {
+            kayaDragSurfaces.removeValue(forKey: id)
+        }
+    }
 
     /// kaya's row payload for a reorder (docs/dnd-plan.md D8): the moved
     /// row's key path, dot-joined, under a kaya-private id.
@@ -3307,20 +3326,24 @@ struct KayaDragPayload {
             view.node = node
             view.reorderIn = reorderIn
             view.refreshRegistration()
-            kayaDragSurfaces[node.id] = view
+            kayaDragSurfaceMade(node.id, view)
             return view
         }
 
         func updateNSView(_ view: KayaDragDropView, context: Context) {
+            let was = view.node?.id
             view.node = node
             view.reorderIn = reorderIn
             view.refreshRegistration()
-            kayaDragSurfaces[node.id] = view
+            if was != node.id {
+                if let was { kayaDragSurfaceGone(was, view) }
+                kayaDragSurfaceMade(node.id, view)
+            }
         }
 
         static func dismantleNSView(_ view: KayaDragDropView, coordinator: ()) {
-            if let id = view.node?.id, kayaDragSurfaces[id] === view {
-                kayaDragSurfaces.removeValue(forKey: id)
+            if let id = view.node?.id {
+                kayaDragSurfaceGone(id, view)
             }
         }
     }
@@ -3474,6 +3497,25 @@ struct KayaDragPayload {
     /// only, like every registry here; the `drag` verb drives the real arms
     /// through it (docs/dnd-plan.md D10).
     nonisolated(unsafe) var kayaDragSurfaces: [UInt64: KayaDragDropView] = [:]
+    /// Every live surface of a node, newest last: SwiftUI makes a view's
+    /// replacement and can update the old one before dismantling it, so the
+    /// registry answers the newest one alive (docs/traps.md, the redrawn
+    /// canvas that lost its drop surface).
+    nonisolated(unsafe) var kayaDragSurfaceLive: [UInt64: [KayaDragDropView]] = [:]
+    func kayaDragSurfaceMade(_ id: UInt64, _ view: KayaDragDropView) {
+        kayaDragSurfaceLive[id, default: []].append(view)
+        kayaDragSurfaces[id] = view
+    }
+    func kayaDragSurfaceGone(_ id: UInt64, _ view: KayaDragDropView) {
+        var live = kayaDragSurfaceLive[id] ?? []
+        live.removeAll { $0 === view }
+        kayaDragSurfaceLive[id] = live.isEmpty ? nil : live
+        if let newest = live.last {
+            kayaDragSurfaces[id] = newest
+        } else {
+            kayaDragSurfaces.removeValue(forKey: id)
+        }
+    }
 
     /// kaya's row payload for a reorder (docs/dnd-plan.md D8): the moved
     /// row's key path, dot-joined, under a kaya-private id.
@@ -3799,20 +3841,24 @@ struct KayaDragPayload {
             view.node = node
             view.reorderIn = reorderIn
             view.refreshRegistration()
-            kayaDragSurfaces[node.id] = view
+            kayaDragSurfaceMade(node.id, view)
             return view
         }
 
         func updateUIView(_ view: KayaDragDropView, context: Context) {
+            let was = view.node?.id
             view.node = node
             view.reorderIn = reorderIn
             view.refreshRegistration()
-            kayaDragSurfaces[node.id] = view
+            if was != node.id {
+                if let was { kayaDragSurfaceGone(was, view) }
+                kayaDragSurfaceMade(node.id, view)
+            }
         }
 
         static func dismantleUIView(_ view: KayaDragDropView, coordinator: ()) {
-            if let id = view.node?.id, kayaDragSurfaces[id] === view {
-                kayaDragSurfaces.removeValue(forKey: id)
+            if let id = view.node?.id {
+                kayaDragSurfaceGone(id, view)
             }
         }
     }

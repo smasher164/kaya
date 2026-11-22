@@ -216,7 +216,9 @@ order the parts depend on each other:
    canvas: the playhead slider (one frame per step, live while dragged), the
    playhead's timecode, and a zoom slider (points per second). Under that,
    **the sequence list**: one row per placed clip with its name, its
-   start, in and out in timecode, selectable and draggable. The selected
+   start, in and out in timecode, selectable, and dragged by its still (the
+   bin's cards are dragged by theirs too: a drag handle, settled by the
+   build). The selected
    clip is outlined on the canvas and carries **the trim range** (`range`,
    ruling 6), its two thumbs the clip's in and out points, stepped by one
    frame, committing once on release.
@@ -229,17 +231,20 @@ Restoration (§9.5) is the sixth scene, over the finished app.
 
 ### §9.2 Desktop and phone
 
-On the desktops the window (1180x760) is the familiar editor layout: a top
+On the desktops the window (1180x860) is the familiar editor layout: a top
 row holding the bin with the clip monitor under it, and the program monitor
 beside them; the timeline, its sliders and the sequence list fill the width
-below. On the phones the same tree stacks (`stack_when(Compact)` on the top
-row, the rule the adaptive fold already applies to a stacking row), so the
-screen reads top to bottom as bin, clip monitor, program monitor, timeline,
-inside the window's scroll. Settled by the build, for review: the phones
-keep one screen rather than taking sections ("Media" and "Edit" in a bar,
-iMovie's media browser), because one tree keeps every scene byte-identical
-on the five lanes without a per-lane navigation cut; sections are the
-alternative if the maintainer prefers the phone split.
+below, with no scroll. On the phones (no auxiliary windows) the top row's
+axis is vertical and nothing in it grows, and the whole screen sits in one
+scroll, so it reads top to bottom as bin, clip monitor, program monitor,
+timeline. Settled by the build, for review: the phones keep one screen
+rather than taking sections ("Media" and "Edit" in a bar, iMovie's media
+browser), because one tree keeps every scene byte-identical on the five
+lanes; the cost is that the sequence's rows sit below a phone's window, so
+the Android lane drops the one drag that starts there and two selection
+reads (tools/lib/lanes/android.py). Sections are the alternative if the
+maintainer prefers the phone split. (Built first with `stack_when`, the
+growing columns collapsed to nothing inside the phone's scroll on Compose.)
 
 ### §9.3 The data model
 
@@ -263,9 +268,18 @@ alternative if the maintainer prefers the phone split.
   duration is out minus in.
 - **The playhead**: ms on the sequence, shown in SMPTE timecode at 25 fps
   through the timecode formatter (`kaya::fmt::timecode`).
-- **The zoom**: points per second, 40 to 400, 120 by default; the canvas's
-  viewbox is the sequence's length at that zoom (never narrower than the
-  room it is shown in), so the horizontal scroll scrolls it.
+- **The zoom**: settled by the build, for review, as the SECONDS ACROSS the
+  canvas, 2 to 20, 6 by default, with the playhead fixed at the canvas's
+  centre and the sequence moving under it (iMovie's, LumaFusion's and
+  CapCut's timeline, Final Cut Pro's scrolling option). The canvas is drawn
+  at the size it is given (`on_draw`), so every position on it is a fraction
+  of its width and a drop's point maps to a time the same way on five lanes;
+  a canvas whose width followed the sequence's length inside a horizontal
+  scroll would need a viewbox that changes after creation, which the Rust
+  sugar does not offer. The playhead is a slider over the sequence as a
+  fraction (the music app's scrubber) beside a timecode number field that
+  takes a typed time, frame exact; a slider's bounds have no sugar to change
+  after creation (tools/guest-floor.py holds the guests to the sugar).
 
 ### §9.4 What each scene asserts
 

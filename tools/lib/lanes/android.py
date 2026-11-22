@@ -217,7 +217,7 @@ LEGS = {
         "media_picked-compose",
         # Aurora Cut, one Rust app under a script per screen
         # (docs/video-editor-plan.md §9); the bin imports through DocumentsUI.
-        "cut_bin-compose",
+        "cut_bin-compose", "cut_timeline-compose", "cut_drag-compose", "cut_trim-compose",
         # The bound (docs/media-plan.md §7c): rust-only.
         "media_timeout-compose",
         # Network images (docs/network-images-plan.md §5): the affordance
@@ -588,6 +588,19 @@ MODS = {
                            'expect label@caption "fullscreen";expect_fullscreen on;'
                            'expect_insets "none/none";expect_safe image@picture bleeds;'
                            'expect_safe canvas@ground bleeds;expect_safe label@caption;'},
+    # The placed clip's handle sits below the window on a phone's one stacked
+    # screen when the drag starts, and the injected press finds nothing
+    # (docs/video-editor-plan.md §9.2; the other four lanes run it).
+    "cut_drag": {"drop": ((("drag canvas@placed_still[p3]", "expect_drop_at canvas@timeline 90%",
+                            'expect label@placed_start[p1] "00:00:00:00"',
+                            'expect label@placed_start[p3] "00:00:04:00"'),
+                           "expect_title", "the sequence's handle is below a phone's window"),)},
+    # The sequence's rows are below a phone's window, so a selected read finds
+    # them unrealized; the trim's own label says which clip is selected.
+    "cut_trim": {"drop": ((("expect_selected row@placed[p1] on",),
+                           "expect=label@trim_points", "the sequence's rows are below a phone's window"),
+                          (("expect_selected row@placed[p2] on", "expect_selected row@placed[p1] off"),
+                           "expect=label@trim_points", "the sequence's rows are below a phone's window"))},
     "dnd": {"drop": ((("drag_file",
                        'expect label#4 "files target got dropped.txt '
                        'dropped bytes (copy)"'),

@@ -1,0 +1,25 @@
+# Aurora Cut's trim (docs/video-editor-plan.md §9.1, §9.4; ruling 6, the
+# range): the selected placed clip's in and out points are the range's two
+# thumbs, as fractions of the clip; each gesture commits once, snapped to a
+# frame, and the clips after it ripple.
+expect_title "Aurora Cut"
+expect label@clip_duration[bands] "00:00:02:00"
+click row@clip[red]
+click button@append
+click row@clip[bands]
+click button@append
+expect label@trim_points "no clip selected"
+click row@placed[p1]
+expect_selected row@placed[p1] on
+expect label@trim_points "in 00:00:00:00 out 00:00:02:00"
+set_value range@trim low 0.2
+expect label@trim_points "in 00:00:00:10 out 00:00:02:00"
+expect label@placed_points[p1] "in 00:00:00:10 out 00:00:02:00"
+expect label@placed_start[p2] "00:00:01:15"
+set_value range@trim high 0.74
+expect label@placed_points[p1] "in 00:00:00:10 out 00:00:01:12"
+expect label@placed_start[p2] "00:00:01:02"
+click row@placed[p2]
+expect_selected row@placed[p2] on
+expect_selected row@placed[p1] off
+expect label@trim_points "in 00:00:00:00 out 00:00:02:00"

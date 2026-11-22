@@ -2579,6 +2579,12 @@ for proto in x11 wayland; do
     # (docs/video-editor-plan.md §9); the bin imports through the picker.
     run "$proto" cut_bin-rust env KAYA_SELFTEST=cut_bin \
         tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/cut"
+    run "$proto" cut_timeline-rust env KAYA_SELFTEST=cut_timeline \
+        tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/cut"
+    run "$proto" cut_drag-rust env KAYA_SELFTEST=cut_drag \
+        tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/cut"
+    run "$proto" cut_trim-rust env KAYA_SELFTEST=cut_trim \
+        tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/cut"
     # The bound (docs/media-plan.md §7c): rust-only, one 30 s wait.
     run "$proto" media_timeout-rust env KAYA_SELFTEST=media_timeout \
         tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/media"
