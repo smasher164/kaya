@@ -2587,6 +2587,9 @@ for proto in x11 wayland; do
         tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/cut"
     run "$proto" cut_monitor-rust env KAYA_SELFTEST=cut_monitor \
         tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/cut"
+    export RELAUNCH_DOOR_CUT_RESTORE=resume
+    run "$proto" cut_restore-rust env KAYA_SELFTEST=cut_restore \
+        python3 tools/linux/persist-leg.py tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/cut"
     # The bound (docs/media-plan.md §7c): rust-only, one 30 s wait.
     run "$proto" media_timeout-rust env KAYA_SELFTEST=media_timeout \
         tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/media"

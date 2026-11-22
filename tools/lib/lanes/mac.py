@@ -140,7 +140,7 @@ GUEST_STEM = {"restorefresh": "restore", "listdetail": "split", "taskspersist": 
               "music_dock": "music", "music_artist": "music", "music_search": "music",
               "music_context": "music", "music_restore": "music", "richdocax": "richdoc",
               "cut_bin": "cut", "cut_timeline": "cut", "cut_drag": "cut", "cut_trim": "cut",
-              "cut_monitor": "cut"}
+              "cut_monitor": "cut", "cut_restore": "cut"}
 
 # THE LOCALE A SCENE RUNS UNDER (docs/compliance-plan.md §4): the knob the
 # leg carries, so the same guest is read under German and Arabic; the
@@ -256,7 +256,7 @@ HAND_QUEUED = {"editor": "go", "editorrestore": "go", "chat": "go", "chatrestore
                # Aurora Cut, one Rust app under a script per screen
                # (docs/video-editor-plan.md §9).
                "cut_bin": "rust", "cut_timeline": "rust", "cut_drag": "rust", "cut_trim": "rust",
-               "cut_monitor": "rust"}
+               "cut_monitor": "rust", "cut_restore": "rust"}
 
 # The queue, in run order. Entries:
 #   (scene, (lang, ...))    a group: script export + one leg per lang
@@ -346,6 +346,8 @@ ORDER = [
     # Aurora Cut's bin imports through the panel (docs/video-editor-plan.md
     # §9.4), alone between drains for the panel's reason.
     ("cut_bin", ("rust",)),
+    ("drain",),
+    ("cut_restore", ("rust",)),
     ("drain",),
     ("cut_timeline", ("rust",)),
     ("cut_trim", ("rust",)),
@@ -1394,6 +1396,7 @@ RELAUNCH_DOOR = {"tasks": "launch-notification", "taskspersist": "launch",
                  "editorrestore": "resume",
                  "chatrestore": "resume",
                  "music_restore": "resume",
+                 "cut_restore": "resume",
                  # The user's dismissal: the same quit with the setting off.
                  "restorefresh": "fresh",
                  # THE LINK DOOR (docs/app-links-plan.md L5): `open` hands

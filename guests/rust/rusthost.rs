@@ -307,7 +307,7 @@ fn app(ctx: kaya::AppCtx) {
         }
         Ok("capture") | Ok("capture_denied") => capture::app(ctx),
         Ok("cut_bin") | Ok("cut_timeline") | Ok("cut_drag") | Ok("cut_trim")
-        | Ok("cut_monitor") => cut::app(ctx),
+        | Ok("cut_monitor") | Ok("cut_restore") => cut::app(ctx),
         Ok("farend") => farend::app(ctx),
         Ok("sheet") => sheet::app(ctx),
         Ok("doctabs") => doctabs::app(ctx),

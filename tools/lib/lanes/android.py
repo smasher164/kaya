@@ -218,7 +218,7 @@ LEGS = {
         # Aurora Cut, one Rust app under a script per screen
         # (docs/video-editor-plan.md §9); the bin imports through DocumentsUI.
         "cut_bin-compose", "cut_timeline-compose", "cut_drag-compose", "cut_trim-compose",
-        "cut_monitor-compose",
+        "cut_monitor-compose", "cut_restore-compose",
         # The bound (docs/media-plan.md §7c): rust-only.
         "media_timeout-compose",
         # Network images (docs/network-images-plan.md §5): the affordance
@@ -357,7 +357,7 @@ RELAUNCH_DOOR = {"tasks": "notify_tap", "taskspersist": "launch",
                  # parks, HOME stops it, `am kill` ends it with its task kept.
                  "restore": "resume", "restoredocs": "resume", "references": "resume",
                  "editorrestore": "resume", "chatrestore": "resume",
-                 "music_restore": "resume",
+                 "music_restore": "resume", "cut_restore": "resume",
                  # The user's dismissal: act one leaves with its task removed,
                  # and the plain door's force-stop hands a null saved state.
                  "restorefresh": "fresh"}
@@ -617,7 +617,7 @@ MODS = {
 # verbs: the scenes that leave the app for DocumentsUI or read what an
 # assistive service is handed (the accessibility service), and the one
 # that opens a composing region (the helper IME).
-A11Y_SCENES = ["chat", "filedialog", "save", "saferestore", "editor", "editorrestore", "media_picked", "toast", "references", "cut_bin"]
+A11Y_SCENES = ["chat", "filedialog", "save", "saferestore", "editor", "editorrestore", "media_picked", "toast", "references", "cut_bin", "cut_restore"]
 IME_SCENES = ["ranges", "richtext"]
 
 # A scene is wired on this lane IF AND ONLY IF a suite lists it, or it

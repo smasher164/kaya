@@ -1,0 +1,37 @@
+# Aurora Cut comes back (docs/video-editor-plan.md §9.5; docs/restoration-plan.md
+# SR11, SR17): the bin, with a picked clip redeemed from its durable reference,
+# the sequence and its trims, the playhead and the zoom ride the session store.
+expect_restored fresh
+expect label@clip_duration[bands] "00:00:02:00"
+copy_asset media/hevc_aac.mp4 $TMP/kaya-clips-$PID/decoy.mp4
+copy_asset media/h264_aac.mp4 $TMP/kaya-clips-$PID/picked.mp4
+file_dialog_goto $TMP/kaya-clips-$PID
+click button@import
+expect_file_dialog kaya-clips-$PID decoy.mp4 picked.mp4
+file_choose picked.mp4
+expect label@clip_duration[c1] "00:00:02:00"
+click row@clip[red]
+click button@append
+click row@clip[c1]
+click button@append
+expect label@placed_name[p3] "picked.mp4"
+click row@placed[p2]
+set_value range@trim low 0.2
+expect label@placed_start[p3] "00:00:01:15"
+set_value slider@zoom 10
+expect label@zoom_span "10 s"
+set_value slider@playhead 0.5
+expect number_field@playhead_tc "00:00:01:20"
+
+relaunch resume
+
+expect_restored resumed
+expect_title "Aurora Cut"
+expect label@clip_name[c1] "picked.mp4"
+expect label@clip_duration[c1] "00:00:02:00"
+expect label@placed_points[p2] "in 00:00:00:10 out 00:00:02:00"
+expect label@placed_name[p3] "picked.mp4"
+expect label@placed_start[p3] "00:00:01:15"
+expect label@zoom_span "10 s"
+expect number_field@playhead_tc "00:00:01:20"
+expect label@program_name "program: picked.mp4 at 00:00:00:05"

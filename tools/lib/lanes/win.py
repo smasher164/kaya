@@ -230,7 +230,7 @@ RELAUNCH_DOOR = {"tasks": "com-activator", "taskspersist": "launch",
                  # through each leg's act2_<leg>.cmd (tools/lib/win_launchers.py).
                  "restore": "resume", "restoredocs": "resume", "references": "resume",
                  "editorrestore": "resume", "chatrestore": "resume",
-                 "music_restore": "resume",
+                 "music_restore": "resume", "cut_restore": "resume",
                  # No dismissal exists to drive: act2_<leg>.cmd sets the
                  # session knob KAYA_SESSION_TOKEN=absent.
                  "restorefresh": "fresh"}
@@ -946,6 +946,9 @@ ORDER = [
     [
      "cut_bin_rust",
     ],
+    [
+     "cut_restore_rust",
+    ],
     # save_rust: the filedialog rule — the save dialog is the same
     # OS-global `#32770` chrome, found the same way.
     [
@@ -1159,7 +1162,8 @@ GUEST_STEM = {"restorefresh": "restore", "listdetail": "split", "formatde": "for
               "music_artistdark": "music", "music_search": "music", "music_context": "music",
               "music_restore": "music",
               "richdocax": "richdoc", "cut_bin": "cut", "cut_timeline": "cut",
-              "cut_drag": "cut", "cut_trim": "cut", "cut_monitor": "cut"}
+              "cut_drag": "cut", "cut_trim": "cut", "cut_monitor": "cut",
+              "cut_restore": "cut"}
 
 # THE MEDIA SUITE'S SERVER (docs/media-plan.md §7a): the VM reaches the host
 # over UTM's bridge, so the runner binds it there, on this lane's own port,
