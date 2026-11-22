@@ -22175,3 +22175,23 @@ editor is one stacked screen; the sequence's rows sit below the window when
 the drag would start, so Android's injected press finds nothing (`started=0`).
 The Android lane drops that one drag (tools/lib/lanes/android.py); the
 other four lanes run it, the bin's drag runs everywhere.
+
+
+## Aurora Cut's program monitor (measured 2026-11-22)
+
+**GTK and WinUI could not apply `max_width` on a layers container** that the
+core accepts (scene.rs's kind list names Layers) and SwiftUI and Compose
+apply: `kaya: gtk cannot apply MaxWidth = F64(320.0) here` and the WinUI twin
+killed every cut leg at mount once the program monitor's layers were capped
+at 320. Both arms now apply it as a column's. GUARD: every cut leg on linux
+and windows (the program stack carries it).
+
+**An overlay panel over a natural-size picture covers the picture's centre.**
+The program timecode at the top leading corner of a 160x90 picture read
+3C1D16 and 222222 at the centre on iOS (the overlay over red and grey), where
+`expect_video_ink` reads. The panel is a caption now, and the stack fills its
+column up to 320 wide.
+
+**WinUI keeps the old picture on a paused player newly shown** (docs/deferred.md,
+the GAP entry of this date): a frame step there and back when the element is
+handed the player did not change the read.

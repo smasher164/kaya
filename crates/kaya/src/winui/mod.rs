@@ -19574,7 +19574,8 @@ fn apply(core: &mut CoreState, op: ApplyOp) -> windows_core::Result<()> {
                     mark_row_for_remeasure(core, id);
                 }
                 (NativeWidget::Column(grid), Prop::MaxWidth, Value::F64(bound))
-                | (NativeWidget::Row(grid), Prop::MaxWidth, Value::F64(bound)) => {
+                | (NativeWidget::Row(grid), Prop::MaxWidth, Value::F64(bound))
+                | (NativeWidget::Layers { grid, .. }, Prop::MaxWidth, Value::F64(bound)) => {
                     grid.SetMaxWidth(bound)?;
                     grid.SetHorizontalAlignment(HorizontalAlignment::Left)?;
                     mark_row_for_remeasure(core, id);

@@ -9,6 +9,29 @@ Landed history lives in git; this file only carries what is still open.
 scroll/nav breadth, matrix-speed, and backend-roster sagas landed and
 moved to git history; their traps live in docs/traps.md.)
 
+## GAP — WinUI keeps the old picture when a paused player is newly shown by its video view (Aurora Cut's program monitor, 2026-11-22)
+
+KEY: paused cut, program monitor, newly shown, SetVideoPlayer, cut_monitor.
+The program monitor cuts by handing its one video view the other player
+(`show_player`); a seek on that paused player, in the same batch, leaves the
+MediaPlayerElement showing the picture it had: cut_monitor reads C83C1E where
+Bands' 480 ms frame is 505050, on Windows alone (the other four lanes read it).
+A frame step there and back on attach (the paused seek's own remedy) did not
+change the read and was not kept. tools/lib/lanes/win.py drops that one read
+with this entry's reason; the label still reads the clip and its time. Next:
+read what the element presents (PrintWindow) before and after the seek's
+SeekCompleted, and whether a player attached while paused presents at all
+until it plays.
+
+## DEFER — Aurora Cut's next slice (docs/video-editor-plan.md §9.7; 2026-11-22)
+
+KEY: recent projects, cutproj, Open Recent, editor undo, Aurora Cut.
+Recent projects by durable reference need project files (Save, Save As,
+Open, Open Recent over `.cutproj` files); the session store restores the one
+open project meanwhile. The edits are not yet undoable transactions; a drag
+from Finder or Files straight onto the timeline and edge trims on the canvas
+are not built.
+
 ## ~~RULING — the editor's library, absorbing the notes demo (RD9 and RD10's slice): docs/editor-library-plan.md PROPOSED 2026-11-15, L1 to L12 open~~ CLOSED 2026-11-15, NOT TAKEN (the maintainer, 2026-11-15: "perhaps we're getting a bit out of scope for our gui library right now. the editor app is not meant to be a definitive editor app. it's just a demo app. let's keep the notes demo and the editor separate things"): the Go editor stays a demo of the Go binding, the notes demo (guests/rust/notes.rs) stays its own Rust app, and nothing in the plan is built; the plan is kept for its measurements (automerge-go and automerge-c cannot carry RD10, an app-owned Rust bridge can, modernc.org/sqlite builds for all five targets) and the block marker's width is in docs/traps.md.
 KEY: editor-library-plan, editor library, library.sqlite, note tab, New Note, Import into Library, Export, notes demo, notes.rs, notes.steps, automerge bridge, block marker width, Utf8CodeUnit, modernc.org/sqlite, go.sum, check-pins Go clause, Peer Step, editorlibrary
 

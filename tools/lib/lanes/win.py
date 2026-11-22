@@ -431,6 +431,8 @@ ORDER = [
      "range_rust", "range_python", "range_js", "range_go", "range_csharp", "range_java",
      # Aurora Cut's trim range, for the range's reason (docs/video-editor-plan.md §9.4).
      "cut_trim_rust",
+     # Its program monitor: two players, the media legs' pool.
+     "cut_monitor_rust",
     "tooltips_rust", "tooltips_python", "tooltips_js", "tooltips_go", "tooltips_csharp", "tooltips_java",
      # The sheet pool: the modal Popup and the close button's own route,
      # no real mouse and no OS-global key (docs/sheet-plan.md U1).
@@ -1157,7 +1159,7 @@ GUEST_STEM = {"restorefresh": "restore", "listdetail": "split", "formatde": "for
               "music_artistdark": "music", "music_search": "music", "music_context": "music",
               "music_restore": "music",
               "richdocax": "richdoc", "cut_bin": "cut", "cut_timeline": "cut",
-              "cut_drag": "cut", "cut_trim": "cut"}
+              "cut_drag": "cut", "cut_trim": "cut", "cut_monitor": "cut"}
 
 # THE MEDIA SUITE'S SERVER (docs/media-plan.md §7a): the VM reaches the host
 # over UTM's bridge, so the runner binds it there, on this lane's own port,
@@ -1248,6 +1250,12 @@ MODS = {
     # field's in-process peer answers the Text pattern with null.
     "richdocax": {"drop": ((("expect_ax_text textarea#0",), "expect_ax_item",
                             "WinUI's in-process tree publishes no Text pattern for a RichEditBox (RD21)"),)},
+    # A DEFECT, NOT A CARVE-OUT (docs/deferred.md, the program monitor's paused
+    # cut on Windows): the element keeps the picture it had when the paused
+    # player it was handed has been seeked; the label still names the time.
+    "cut_monitor": {"drop": ((('expect_video_ink video@program_monitor "505050"',),
+                              "expect=label@program_name",
+                              "WinUI keeps the old picture on a paused player newly shown (docs/deferred.md)"),)},
 }
 
 

@@ -1,0 +1,24 @@
+# Aurora Cut's program monitor (docs/video-editor-plan.md §8, §9.1, §9.4):
+# two players, the one at the playhead shown and the next clip waiting on
+# the other at its in point; a paused seek shows that clip's own picture at
+# its own time, Play crosses the cut by swapping which player the video view
+# shows, and the sequence's end pauses. Red is flat C83C1E; Bands is grey
+# (505050) from 440 to 560 ms.
+expect_title "Aurora Cut"
+expect label@clip_duration[bands] "00:00:02:00"
+click row@clip[red]
+click button@append
+click row@clip[bands]
+click button@append
+expect label@placed_start[p2] "00:00:02:00"
+set_value slider@playhead 0.62
+expect label@program_name "program: Bands at 00:00:00:12"
+expect_video_ink video@program_monitor "505050"
+set_value slider@playhead 0.25
+expect label@program_name "program: Red at 00:00:01:00"
+expect label@program_tc "00:00:01:00"
+expect_video_ink video@program_monitor "C83C1E"
+click button@program_play
+expect label@program_name "program: ended after Bands"
+expect number_field@playhead_tc "00:00:04:00"
+expect_ax button@program_play "button/Play"

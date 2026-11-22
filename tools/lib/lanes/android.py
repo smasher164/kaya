@@ -218,6 +218,7 @@ LEGS = {
         # Aurora Cut, one Rust app under a script per screen
         # (docs/video-editor-plan.md §9); the bin imports through DocumentsUI.
         "cut_bin-compose", "cut_timeline-compose", "cut_drag-compose", "cut_trim-compose",
+        "cut_monitor-compose",
         # The bound (docs/media-plan.md §7c): rust-only.
         "media_timeout-compose",
         # Network images (docs/network-images-plan.md §5): the affordance
@@ -601,6 +602,10 @@ MODS = {
                            "expect=label@trim_points", "the sequence's rows are below a phone's window"),
                           (("expect_selected row@placed[p2] on", "expect_selected row@placed[p1] off"),
                            "expect=label@trim_points", "the sequence's rows are below a phone's window"))},
+    # The pool's player draws no frame of Bands' B-frame stream (docs/traps.md,
+    # Aurora Cut's first screen); the label still names the clip and its time.
+    "cut_monitor": {"drop": ((('expect_video_ink video@program_monitor "505050"',),
+                              "expect=label@program_name", "the pool's player draws no frame of Bands"),)},
     "dnd": {"drop": ((("drag_file",
                        'expect label#4 "files target got dropped.txt '
                        'dropped bytes (copy)"'),

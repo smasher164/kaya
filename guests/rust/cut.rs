@@ -1354,13 +1354,15 @@ fn build(
                             .id(),
                     );
                     tx.row(|tx| {
-                        tx.label(program_tc).a11y_id("program_tc");
+                        tx.caption(program_tc).a11y_id("program_tc");
                     })
                     .filled(Tint::Overlay)
                     .place(Place::TopLeading)
                     .a11y_id("program_overlay");
                 })
                 .inset(8.0)
+                .fill(true)
+                .max_width(320.0)
                 .a11y_id("program_stack");
                 tx.label(program_name).a11y_id("program_name");
                 tx.row(|tx| {

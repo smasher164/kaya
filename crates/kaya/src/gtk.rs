@@ -19375,6 +19375,16 @@ fn apply(core: &mut CoreState, op: ApplyOp) {
                     }
                     label.queue_resize();
                 }
+                (NativeWidget::Layers(overlay), Prop::MaxWidth, Value::F64(bound)) => {
+                    // The core takes max_width on layers (scene.rs); this arm was
+                    // missing (docs/traps.md, Aurora Cut's program monitor).
+                    let widget = overlay.clone().upcast::<gtk4::Widget>();
+                    set_max_across(&widget, bound);
+                    if let Some(parent) = widget.parent() {
+                        ensure_flex(&parent);
+                    }
+                    widget.queue_resize();
+                }
                 (NativeWidget::Column(container), Prop::MaxWidth, Value::F64(bound))
                 | (NativeWidget::Row(container), Prop::MaxWidth, Value::F64(bound)) => {
                     let widget = container.clone().upcast::<gtk4::Widget>();
