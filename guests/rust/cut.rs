@@ -228,9 +228,18 @@ fn draw_timeline(d: &mut kaya::Draw, size: Viewbox, p: &Project) {
     d.font("", 8.0, 400);
     let first = (start / 1000.0).floor().max(0.0) as u64;
     let last = ((start + span) / 1000.0).ceil().max(0.0) as u64;
+    // A timecode label is about 70 points wide: label every second only
+    // where seconds are that far apart.
+    let every = ((70.0 * span / 1000.0 / w).ceil() as u64).max(1);
     for s in first..=last {
         let x = x_of(s as f64 * 1000.0);
         if x < 0.0 || x > w {
+            continue;
+        }
+        if s % every != 0 {
+            d.move_to(x, ruler - 3.0)
+                .line_to(x, ruler)
+                .stroke(Paint::Axis, 1.0);
             continue;
         }
         d.move_to(x, ruler - 5.0)
@@ -1318,33 +1327,34 @@ fn build(
                     still = Some(still_node);
                 }
                 tx.label(status).a11y_id("status");
-                tx.column(|tx| {
-                    tx.label(clip_name).a11y_id("clip_monitor_name");
-                    tx.video(clip_player)
-                        .a11y_label("Clip monitor")
-                        .a11y_id("clip_monitor");
-                    tx.row(|tx| {
-                        let play = tx
-                            .button("Play")
-                            .symbol(Symbol::Play)
-                            .titled()
-                            .a11y_id("clip_play")
-                            .id();
-                        msgs.on_click(play, Msg::ClipPlay);
-                        let append = tx
-                            .button("Append to Timeline")
-                            .symbol(Symbol::Add)
-                            .titled()
-                            .a11y_id("append")
-                            .id();
-                        msgs.on_click(append, Msg::Append);
-                    });
-                })
-                .ground_gradient(STAGE)
-                .a11y_id("clip_stage");
             })
             .grow(grow)
             .a11y_id("media");
+            tx.column(|tx| {
+                tx.label(clip_name).a11y_id("clip_monitor_name");
+                tx.video(clip_player)
+                    .a11y_label("Clip monitor")
+                    .a11y_id("clip_monitor");
+                tx.row(|tx| {
+                    let play = tx
+                        .button("Play")
+                        .symbol(Symbol::Play)
+                        .titled()
+                        .a11y_id("clip_play")
+                        .id();
+                    msgs.on_click(play, Msg::ClipPlay);
+                    let append = tx
+                        .button("Append to Timeline")
+                        .symbol(Symbol::Add)
+                        .titled()
+                        .a11y_id("append")
+                        .id();
+                    msgs.on_click(append, Msg::Append);
+                });
+            })
+            .grow(grow)
+            .ground_gradient(STAGE)
+            .a11y_id("clip_stage");
             tx.column(|tx| {
                 tx.layers(|tx| {
                     program_video = Some(

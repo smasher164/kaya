@@ -232,8 +232,9 @@ Restoration (§9.5) is the sixth scene, over the finished app.
 ### §9.2 Desktop and phone
 
 On the desktops the window (1180x860) is the familiar editor layout: a top
-row holding the bin with the clip monitor under it, and the program monitor
-beside them; the timeline, its sliders and the sequence list fill the width
+row holding the bin, the clip monitor and the program monitor side by side
+(settled by the build: the clip monitor under the bin pushed the timeline
+below the Windows VM's screen); the timeline, its sliders and the sequence list fill the width
 below, with no scroll. On the phones (no auxiliary windows) the top row's
 axis is vertical and nothing in it grows, and the whole screen sits in one
 scroll, so it reads top to bottom as bin, clip monitor, program monitor,

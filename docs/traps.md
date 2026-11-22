@@ -22195,3 +22195,16 @@ column up to 320 wide.
 **WinUI keeps the old picture on a paused player newly shown** (docs/deferred.md,
 the GAP entry of this date): a frame step there and back when the element is
 handed the player did not change the read.
+
+
+## Aurora Cut's review captures (measured 2026-11-22)
+
+**A timeline grown across a row.** On the mac and Windows a canvas with
+`fill` in a column stays its viewbox wide (640), where GTK and the phones span
+the column. Grown across a row instead, Compose drew the redraw canvas at
+another track than it showed (every ink read off by a fraction) and the
+Windows timeline landed at y 583, below the VM's screen, where the real
+mouse's drop found no target ("released on no hover at all"). The editor keeps
+the column fill and puts the clip monitor beside the bin, which lifted the
+timeline; the narrow desktop timeline is on the review page for the
+maintainer.
