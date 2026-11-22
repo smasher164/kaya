@@ -734,3 +734,8 @@ crate-type = ["cdylib"]
 [[example]]
 name = "timecode"
 path = "../../guests/rust/timecode.rs"
+
+# docs/video-editor-plan.md §9.
+[[example]]
+name = "cut"
+path = "../../guests/rust/cut.rs"

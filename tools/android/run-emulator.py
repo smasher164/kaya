@@ -51,6 +51,23 @@ import emulator_capture
 TEXT = {"text": True, "encoding": "utf-8", "errors": "replace"}
 
 
+
+def crash_heads(crash):
+    """The lines that name a crash's cause: a panic, an abort message, and a
+    JVM exception's FATAL line WITH the exception and message under it and
+    every `Caused by:` (docs/traps.md, the Compose crash whose sentence the
+    stack's tail dropped)."""
+    heads, under = [], False
+    for ln in crash.splitlines():
+        if re.search(r"panicked at|Abort message|FATAL EXCEPTION|Caused by:", ln):
+            heads.append(ln)
+            under = "FATAL EXCEPTION" in ln
+        elif under and "\tat " not in ln:
+            heads.append(ln)
+        else:
+            under = False
+    return heads
+
 def run(argv, **kw):
     return subprocess.run(argv, check=False, **kw)
 
@@ -2419,10 +2436,8 @@ def run_apk_on(serial, name, apk, component, script, extras,
         crash = out_of(["adb", "-s", serial, "logcat", "-d", "-b",
                         "crash,main", "-s", "AndroidRuntime:E", "Go:E",
                         "kaya:E", "DEBUG:F"])
-        heads = [ln for ln in crash.splitlines()
-                 if re.search(r"panicked at|Abort message|FATAL "
-                              r"EXCEPTION", ln)]
-        print("\n".join(heads[:5]), file=log)
+        heads = crash_heads(crash)
+        print("\n".join(heads[:12]), file=log)
         stack = out_of(["adb", "-s", serial, "logcat", "-d", "-s",
                         "AndroidRuntime:E", "Go:E", "DEBUG:F"])
         print("\n".join(stack.splitlines()[-30:]), file=log)

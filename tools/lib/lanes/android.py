@@ -215,6 +215,9 @@ LEGS = {
         "media_reader-compose",
         # A picked clip played (docs/media-plan.md §2): rust-only, DocumentsUI.
         "media_picked-compose",
+        # Aurora Cut, one Rust app under a script per screen
+        # (docs/video-editor-plan.md §9); the bin imports through DocumentsUI.
+        "cut_bin-compose",
         # The bound (docs/media-plan.md §7c): rust-only.
         "media_timeout-compose",
         # Network images (docs/network-images-plan.md §5): the affordance
@@ -596,7 +599,7 @@ MODS = {
 # verbs: the scenes that leave the app for DocumentsUI or read what an
 # assistive service is handed (the accessibility service), and the one
 # that opens a composing region (the helper IME).
-A11Y_SCENES = ["chat", "filedialog", "save", "saferestore", "editor", "editorrestore", "media_picked", "toast", "references"]
+A11Y_SCENES = ["chat", "filedialog", "save", "saferestore", "editor", "editorrestore", "media_picked", "toast", "references", "cut_bin"]
 IME_SCENES = ["ranges", "richtext"]
 
 # A scene is wired on this lane IF AND ONLY IF a suite lists it, or it

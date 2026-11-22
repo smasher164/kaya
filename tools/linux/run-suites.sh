@@ -87,7 +87,7 @@ OFF_SCENES="chatkeyboard taskskeyboard autofillkeyboard chatkeyboardland editork
 # waits on the bindings sweep too (docs/tasks-s3-plan.md §6 step 3);
 # `richtext`, `ownundo` and `richlabel` wait on the eight other bindings'
 # Document/Edit/Format spelling (docs/rich-text-plan.md §4 step 3, §14, §15).
-DEPTH_SCENES="windowed canvas sizepolicy dnd tooltips tasks notify richtext richdoc ownundo richlabel notes richrows format flexshrink listrow stampbefore mountfocus tints icons badge emoji layersvideo"
+DEPTH_SCENES="windowed canvas sizepolicy dnd tooltips tasks notify richtext richdoc ownundo richlabel notes richrows format flexshrink listrow stampbefore mountfocus tints icons badge emoji layersvideo cut"
 BUILD_EXAMPLES=()
 for s in $SCENES $DEPTH_SCENES; do BUILD_EXAMPLES+=(--example "$s"); done
 
@@ -2575,6 +2575,10 @@ for proto in x11 wayland; do
     # §2): rust-only, pooled like filedialog.
     run "$proto" media_picked-rust env KAYA_SELFTEST=media_picked \
         tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/media"
+    # Aurora Cut, one Rust app under a script per screen
+    # (docs/video-editor-plan.md §9); the bin imports through the picker.
+    run "$proto" cut_bin-rust env KAYA_SELFTEST=cut_bin \
+        tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/cut"
     # The bound (docs/media-plan.md §7c): rust-only, one 30 s wait.
     run "$proto" media_timeout-rust env KAYA_SELFTEST=media_timeout \
         tools/linux/media-leg.sh tools/linux/a11y-leg.sh "$CARGO_TARGET_DIR/debug/examples/media"

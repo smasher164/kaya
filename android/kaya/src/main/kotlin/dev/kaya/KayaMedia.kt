@@ -619,6 +619,42 @@ internal fun kayaMediaCommand(id: Long, command: Int, atMs: Long) {
  * to an assistive reader with play and pause as its actions, and its shown
  * fraction reported as often as it moves (§7b).
  */
+/** The surface answers no intrinsic size; the box's aspectRatio does (docs/traps.md, media3's resizeWithContentScale asked an intrinsic). */
+@Composable
+private fun KayaNoIntrinsics(content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(
+        content = content,
+        modifier = Modifier.fillMaxSize(),
+        measurePolicy = object : androidx.compose.ui.layout.MeasurePolicy {
+            override fun androidx.compose.ui.layout.MeasureScope.measure(
+                measurables: List<androidx.compose.ui.layout.Measurable>,
+                constraints: androidx.compose.ui.unit.Constraints,
+            ): androidx.compose.ui.layout.MeasureResult {
+                val placed = measurables.map { it.measure(constraints) }
+                val w = (placed.maxOfOrNull { it.width } ?: 0).coerceIn(constraints.minWidth, constraints.maxWidth)
+                val h = (placed.maxOfOrNull { it.height } ?: 0).coerceIn(constraints.minHeight, constraints.maxHeight)
+                return layout(w, h) { placed.forEach { it.place(0, 0) } }
+            }
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicWidth(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int,
+            ) = 0
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicWidth(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, height: Int,
+            ) = 0
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicHeight(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int,
+            ) = 0
+
+            override fun androidx.compose.ui.layout.IntrinsicMeasureScope.maxIntrinsicHeight(
+                measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>, width: Int,
+            ) = 0
+        },
+    )
+}
+
 @Composable
 internal fun KayaVideoView(node: KayaNode, a11y: Modifier, boxFill: Modifier) {
     node.videoSeq
@@ -685,16 +721,18 @@ internal fun KayaVideoView(node: KayaNode, a11y: Modifier, boxFill: Modifier) {
                 FIT_FILL -> ContentScale.FillBounds
                 else -> ContentScale.Fit
             }
-            PlayerSurface(
-                player = p.exo,
-                modifier = Modifier.fillMaxSize()
-                    .resizeWithContentScale(scale, Size(pw.toFloat(), ph.toFloat()))
-                    .clearAndSetSemantics {},
-                // LY7 (docs/layering-plan.md): an overlay video draws in the
-                // window, so any order of videos composes; the base keeps its
-                // SurfaceView. check-verbs' LAYERS clause holds the choice.
-                surfaceType = if (kayaInOverlay(node)) SURFACE_TYPE_TEXTURE_VIEW else SURFACE_TYPE_SURFACE_VIEW,
-            )
+            KayaNoIntrinsics {
+                PlayerSurface(
+                    player = p.exo,
+                    modifier = Modifier.fillMaxSize()
+                        .resizeWithContentScale(scale, Size(pw.toFloat(), ph.toFloat()))
+                        .clearAndSetSemantics {},
+                    // LY7 (docs/layering-plan.md): an overlay video draws in the
+                    // window, so any order of videos composes; the base keeps its
+                    // SurfaceView. check-verbs' LAYERS clause holds the choice.
+                    surfaceType = if (kayaInOverlay(node)) SURFACE_TYPE_TEXTURE_VIEW else SURFACE_TYPE_SURFACE_VIEW,
+                )
+            }
             SideEffect { kayaVideoSurfaces[node.id] = p.id }
         } else {
             SideEffect { kayaVideoSurfaces.remove(node.id) }

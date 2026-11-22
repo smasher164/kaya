@@ -158,6 +158,8 @@ mod colorpicker;
 mod range;
 #[path = "media.rs"]
 mod media;
+#[path = "cut.rs"]
+mod cut;
 #[path = "capture.rs"]
 mod capture;
 #[path = "farend.rs"]
@@ -304,6 +306,7 @@ fn app(ctx: kaya::AppCtx) {
             media::app(ctx)
         }
         Ok("capture") | Ok("capture_denied") => capture::app(ctx),
+        Ok("cut_bin") => cut::app(ctx),
         Ok("farend") => farend::app(ctx),
         Ok("sheet") => sheet::app(ctx),
         Ok("doctabs") => doctabs::app(ctx),

@@ -233,6 +233,9 @@ RUST_SCENES = [
     "media_feed", "media_reader",
     # A picked clip played (docs/media-plan.md §2): rust-only.
     "media_picked",
+    # Aurora Cut, one Rust app under a script per screen
+    # (docs/video-editor-plan.md §9).
+    "cut_bin",
     # The bound (docs/media-plan.md §7c): rust-only.
     "media_timeout",
     # The capture (docs/capture-plan.md §7): kaya's in-process synthetic
@@ -566,6 +569,7 @@ RUST_EXAMPLE = {"restorefresh": "restore", "listdetail": "split", "taskspersist"
                 "media_session": "media", "media_tracks": "media",
                 "media_feed": "media", "media_picked": "media",
                 "media_timeout": "media", "media_reader": "media",
+                "cut_bin": "cut",
                 "capture_denied": "capture", "colorpanel": "colorpicker",
                 "taskskeyboard": "tasks", "autofillkeyboard": "autofill"}
 

@@ -181,3 +181,169 @@ scripts shared verbatim. The matrix before anything is called landed.
 - (Withdrawn 2026-09-29: the Android video view is a `SurfaceView`,
   with its limits stated in docs/media-plan.md §3; an app that needs the
   video inside kaya's composition uses the surface.)
+
+## §9 The app (written 2026-11-22, before its code)
+
+The app is **Aurora Cut**, the third forcing app, in Rust (ruling 1): one
+guest, guests/rust/cut.rs, whose scenes are `cut_bin`, `cut_timeline`,
+`cut_drag`, `cut_trim`, `cut_monitor` and `cut_restore`, each its own
+tools/scenes/*.steps shared verbatim by the five lanes, built and greened in
+that order (§6's "one screen at a time"). The family name follows the
+other demo apps' identities (Aurora Notes, Aurora Music). Where a choice
+below is not made by §1 to §8 or by the plans they cite, it is marked
+"settled by the build, for review".
+
+### §9.1 The screens, and their order
+
+The app is ONE editing screen made of four panels, built and scened in the
+order the parts depend on each other:
+
+1. **The media bin.** The project's clips as a list of cards: a still from
+   the clip's first frame, its name and its duration in timecode. The two
+   sample clips (`media/h264_aac.mp4`, named "Red", and
+   `media/h264_frames.mp4`, named "Bands", the test asset of media-plan §8
+   ruling 5 and its banded twin) are in a new project's bin; **Import…**
+   opens the platform's file dialog and adds the picked clip. Activating a
+   card selects it and loads it in the clip monitor.
+2. **The clip monitor.** A video view over the selected clip's player, its
+   name, **Play** and **Append to Timeline** (Final Cut Pro's Append; the
+   one way to add a clip without a drag, so the timeline's scene needs no
+   pointer).
+3. **The timeline.** One canvas inside a horizontal scroll (§5, media-plan
+   §8 ruling 3): a ruler in timecode, the video track V1 drawn as each
+   placed clip's filmstrip, the audio track A1 under it drawn as each
+   clip's waveform from the reader's peaks, and the playhead. Under the
+   canvas: the playhead slider (one frame per step, live while dragged), the
+   playhead's timecode, and a zoom slider (points per second). Under that,
+   **the sequence list**: one row per placed clip with its name, its
+   start, in and out in timecode, selectable and draggable. The selected
+   clip is outlined on the canvas and carries **the trim range** (`range`,
+   ruling 6), its two thumbs the clip's in and out points, stepped by one
+   frame, committing once on release.
+4. **The program monitor.** A video view inside a `layers` container
+   (docs/layering-plan.md), its overlay the program timecode on the
+   overlay fill at the top leading corner, with **Play/Pause**. It cuts
+   between two players at the playhead (§8).
+
+Restoration (§9.5) is the sixth scene, over the finished app.
+
+### §9.2 Desktop and phone
+
+On the desktops the window (1180x760) is the familiar editor layout: a top
+row holding the bin with the clip monitor under it, and the program monitor
+beside them; the timeline, its sliders and the sequence list fill the width
+below. On the phones the same tree stacks (`stack_when(Compact)` on the top
+row, the rule the adaptive fold already applies to a stacking row), so the
+screen reads top to bottom as bin, clip monitor, program monitor, timeline,
+inside the window's scroll. Settled by the build, for review: the phones
+keep one screen rather than taking sections ("Media" and "Edit" in a bar,
+iMovie's media browser), because one tree keeps every scene byte-identical
+on the five lanes without a per-lane navigation cut; sections are the
+alternative if the maintainer prefers the phone split.
+
+### §9.3 The data model
+
+- **A project**: a bin, a sequence, the playhead and the zoom.
+- **A bin clip**: a key, a name, its source (an asset name, or a picked
+  file and the durable reference it minted, docs/restoration-plan.md SR11),
+  its duration in ms (from a probe player's `duration`), its filmstrip (a
+  reader's keyframe-accurate stills every 250 ms at 80x45, each a core-held
+  image, media-plan §8 ruling 4) and its peaks (480 samples a pair, 10 ms at
+  48 kHz).
+- **The sequence**: settled by the build, for review, as ONE MAGNETIC
+  STORYLINE (Final Cut Pro's primary storyline, iMovie's timeline): placed
+  clips butt end to end in order, so a clip's start is the sum of the
+  durations before it, there are no gaps and no overlaps, and a drop's
+  point chooses the boundary a clip is inserted at, the nearest one to the
+  point. The audio track A1 is the placed clips' own audio, linked to V1.
+  A second video track is not offered: a clip over another is composition,
+  which §8 does not promise; the program monitor cuts.
+- **A placed clip**: a key, its bin clip's key, its in and out points in
+  ms within the clip (a frame grid of 40 ms, the assets' 25 fps), so its
+  duration is out minus in.
+- **The playhead**: ms on the sequence, shown in SMPTE timecode at 25 fps
+  through the timecode formatter (`kaya::fmt::timecode`).
+- **The zoom**: points per second, 40 to 400, 120 by default; the canvas's
+  viewbox is the sequence's length at that zoom (never narrower than the
+  room it is shown in), so the horizontal scroll scrolls it.
+
+### §9.4 What each scene asserts
+
+Strings are byte-identical across lanes (invariant 6). What a video view
+may be asked is media-plan §8 ruling 2: geometry, state and timing
+everywhere, and the picture's colour by `expect_video_ink` where the lanes
+read it (every lane since its amendment, Android from the device's own
+screencap within its measured tolerance).
+
+- `cut_bin`: the two sample cards' names and durations
+  ("00:00:02:00"); each card's still drawn (`expect_ink` on its canvas:
+  C83C1E for both first frames); activating "Bands" loads it in the clip
+  monitor (`expect_video_ink` C83C1E, the monitor's name label); Import…
+  through the platform's dialog (the media_picked scene's verbs) adds
+  "picked.mp4" with its duration read from the file.
+- `cut_timeline`: Append twice; the sequence list's two rows with their
+  starts ("00:00:00:00", "00:00:02:00"); the canvas's drawing
+  (`expect_drawing`'s op count and box) and its inks: the filmstrip's grey
+  band at "Bands"' 480 ms tile and the waveform; the playhead slider set
+  to 2.5 s reads "00:00:02:12"; the zoom slider moves the canvas's width.
+- `cut_drag`: a bin card dragged onto the timeline `at 10%` is inserted
+  first, and a sequence row dragged `at 90%` moves to the end, read from
+  the sequence list's order (`expect_drop_at` reads the point itself); the
+  dnd plan's scene verbs, so the legs are EXCLUSIVE where dnd's are.
+- `cut_trim`: selecting a row and setting its range thumbs trims it,
+  the later clips' starts ripple ("in 00:00:00:10 out 00:00:01:15"), one
+  commit per gesture.
+- `cut_monitor`: the program monitor at a playhead inside the second clip
+  shows that clip at its own time (the overlay's timecode, the active
+  player's name, `expect_video_ink`); Play crosses the cut and the program
+  label names the other clip; the end pauses at the sequence's length.
+- `cut_restore`: after `relaunch resume`, the bin (with an imported clip
+  redeemed from its reference), the sequence and its trims, the playhead
+  and the zoom are as they were; `relaunch fresh` starts a new project.
+
+### §9.5 Restoration
+
+The project rides the session store (docs/restoration-plan.md, SR17's
+consumers as the shape): the bin's entries (an asset name, or the picked
+file's reference token), the sequence's keys and points, the playhead and
+the zoom, written as the app changes them and read before the first build.
+A redeemed reference is a picked handle again, so an imported clip comes
+back with no dialog; one that no longer resolves leaves its card marked
+missing with the refusal's word (SR12) instead of dropping it. The
+selection, the scroll and the monitors' players are not restored beyond
+what kaya restores by `a11y_id` on its own. Recent projects are parked
+below: they need project files (Save and Open), which the editor does not
+have yet.
+
+### §9.6 The look
+
+The demo apps each took their own look (the music app's vivid album
+header, the chat app's round pictures, the editor's find bar). Aurora Cut's
+is the screening room, built only from kaya's existing styling surface: the
+two monitors sit on a dark gradient ground (`ground_gradient` with a near
+black), as an editing suite's monitors sit in the dark; the bin's clips
+are activatable rounded cards with hover and selection; the program
+monitor's timecode is an overlay panel on the picture (`Tint::Overlay`);
+the timeline is the canvas's own roles (the series role for clip edges and
+the waveform, the down role, kaya's red, for the playhead), so it follows
+the appearance. Settled by the build, for review.
+
+### §9.7 What the app does not do, and what is parked
+
+- §8 stands: no composition beyond cuts, no export, no decoding in kaya,
+  no JavaScript.
+- Settled by the build, for review: no undo in the first slice (kaya's
+  undo exists; the editor's edits would each be an undoable transaction,
+  the next slice).
+- Parked for the maintainer: recent projects by durable reference need a
+  project FILE (Save, Save As, Open, Open Recent over `.cutproj` files);
+  the session store restores the one open project meanwhile.
+- Parked: a drag from Finder or Files straight onto the timeline (dnd's
+  file drops exist; the bin's Import is the route in this slice), and
+  dragging a clip's edges on the canvas itself (the canvas takes no
+  pointer gestures; the trim range is the trim).
+- No new kaya surface is needed by §9.1 to §9.6: every call is a ruled,
+  built one (canvas and `draw_image`, the reader, the player and video
+  view, `layers`, `range`, sliders with `step` and commit, drag and drop
+  with a drop's point, the timecode formatter, the session store and
+  durable references).

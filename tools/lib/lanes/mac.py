@@ -84,7 +84,9 @@ DEPTH_SCENES = ["typeface", "windowed", "canvas", "dnd", "tasks", "notify", "not
                 # docs/restoration-plan.md §5 step 3, rust-only at depth.
                 "references",
                 # docs/restoration-plan.md SR9, rust-only at depth.
-                "restoredocs"]
+                "restoredocs",
+                # Aurora Cut, the video editor (docs/video-editor-plan.md §9), rust by ruling 1.
+                "cut"]
 # The C-floor scenes THIS LANE RUNS (guests/c/Makefile keeps the whole
 # list; this is the SCENES= override build_c passes, and check-steps'
 # sweep_c_floor reads it from the other side).
@@ -136,7 +138,8 @@ GUEST_STEM = {"restorefresh": "restore", "listdetail": "split", "taskspersist": 
               "media_reader": "media", "capture_denied": "capture", "colorpanel": "colorpicker",
               "music_home": "music", "music_playlist": "music", "music_header": "music",
               "music_dock": "music", "music_artist": "music", "music_search": "music",
-              "music_context": "music", "music_restore": "music", "richdocax": "richdoc"}
+              "music_context": "music", "music_restore": "music", "richdocax": "richdoc",
+              "cut_bin": "cut"}
 
 # THE LOCALE A SCENE RUNS UNDER (docs/compliance-plan.md §4): the knob the
 # leg carries, so the same guest is read under German and Arabic; the
@@ -248,7 +251,10 @@ HAND_QUEUED = {"editor": "go", "editorrestore": "go", "chat": "go", "chatrestore
                "music_artist": "python", "music_search": "python",
                "music_context": "python",
                # The player across a relaunch (docs/restoration-plan.md SR17).
-               "music_restore": "python"}
+               "music_restore": "python",
+               # Aurora Cut, one Rust app under a script per screen
+               # (docs/video-editor-plan.md §9).
+               "cut_bin": "rust"}
 
 # The queue, in run order. Entries:
 #   (scene, (lang, ...))    a group: script export + one leg per lang
@@ -334,6 +340,10 @@ ORDER = [
     # A clip picked through the panel and played (docs/media-plan.md §2),
     # alone between drains for the panel's reason.
     ("media_picked", ("rust",)),
+    ("drain",),
+    # Aurora Cut's bin imports through the panel (docs/video-editor-plan.md
+    # §9.4), alone between drains for the panel's reason.
+    ("cut_bin", ("rust",)),
     ("drain",),
     # The text editor: go alone by design, alone between drains (real
     # panels, real keys).

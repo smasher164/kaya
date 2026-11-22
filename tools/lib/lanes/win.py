@@ -134,7 +134,9 @@ TEXT_SCALE_LEGS = {"tasksbig_rust": 200, "formatbig_rust": 200, "codesurfacebig_
 # KAYA_WIN_DEPTH_SCENES override the lane uses for one-off slices.
 DEPTH_SCENES = ["windowed", "canvas", "sizepolicy", "tasks", "notify", "richtext", "flexshrink",
                 "listrow", "stampbefore", "mountfocus", "tints", "icons", "badge", "emoji", "layersvideo",
-                "ownundo", "richlabel", "notes", "richrows", "richdoc"]
+                "ownundo", "richlabel", "notes", "richrows", "richdoc",
+                # Aurora Cut (docs/video-editor-plan.md §9), rust by ruling 1.
+                "cut"]
 
 # HOSTS: THE RUST SCENES BUILD AS SIX HOST EXECUTABLES, not one example each: a core
 # change relinked 101 examples that each carried the whole core, 300 CPU-s and
@@ -926,6 +928,11 @@ ORDER = [
     [
      "media_picked_rust",
     ],
+    # Aurora Cut's bin imports through the Shell's dialog
+    # (docs/video-editor-plan.md §9.4): the filedialog rule.
+    [
+     "cut_bin_rust",
+    ],
     # save_rust: the filedialog rule — the save dialog is the same
     # OS-global `#32770` chrome, found the same way.
     [
@@ -1138,7 +1145,7 @@ GUEST_STEM = {"restorefresh": "restore", "listdetail": "split", "formatde": "for
               "music_headerdark": "music", "music_dock": "music", "music_dockdark": "music", "music_artist": "music",
               "music_artistdark": "music", "music_search": "music", "music_context": "music",
               "music_restore": "music",
-              "richdocax": "richdoc"}
+              "richdocax": "richdoc", "cut_bin": "cut"}
 
 # THE MEDIA SUITE'S SERVER (docs/media-plan.md §7a): the VM reaches the host
 # over UTM's bridge, so the runner binds it there, on this lane's own port,

@@ -1,0 +1,33 @@
+# Aurora Cut's media bin and clip monitor (docs/video-editor-plan.md §9.1,
+# §9.4): the two sample clips' cards carry their first frame, drawn from the
+# reader's still, and their durations in timecode read from a probe player;
+# a card activated loads the clip monitor, which plays it; Import… adds a clip picked through
+# the platform's dialog, the decoy sorting first (media_picked's shape).
+expect_title "Aurora Cut"
+expect label@clip_name[red] "Red"
+expect label@clip_duration[red] "00:00:02:00"
+expect label@clip_name[bands] "Bands"
+expect label@clip_duration[bands] "00:00:02:00"
+expect_ink canvas@still[red] "50,50 = light C83C1E dark C83C1E"
+expect_ink canvas@still[bands] "50,50 = light C83C1E dark C83C1E"
+expect label@clip_monitor_name "no clip"
+click row@clip[bands]
+expect_selected row@clip[bands] on
+expect label@clip_monitor_name "Bands 00:00:02:00"
+# The picture is read on Red: media3 on the emulator pool renders no frame of
+# Bands' B-frame stream (docs/traps.md, the clip the emulator never drew).
+click row@clip[red]
+expect_selected row@clip[red] on
+expect_selected row@clip[bands] off
+expect label@clip_monitor_name "Red 00:00:02:00"
+click button@clip_play
+expect_video_ink video@clip_monitor "C83C1E"
+copy_asset media/hevc_aac.mp4 $TMP/kaya-clips-$PID/decoy.mp4
+copy_asset media/h264_aac.mp4 $TMP/kaya-clips-$PID/picked.mp4
+file_dialog_goto $TMP/kaya-clips-$PID
+click button@import
+expect_file_dialog kaya-clips-$PID decoy.mp4 picked.mp4
+file_choose picked.mp4
+expect label@clip_name[c1] "picked.mp4"
+expect label@clip_duration[c1] "00:00:02:00"
+expect_ink canvas@still[c1] "50,50 = light C83C1E dark C83C1E"

@@ -33774,14 +33774,20 @@ impl SliderCell {
         if step > 0.0 {
             v = min + ((raw - min) / step).round() * step;
         }
-        v.clamp(min, max)
+        within(v, min, max)
     }
 
     /// A PROGRAMMATIC write is clamped and NOT snapped, the SwiftUI arm's own
     /// apply: only a gesture lands on the lattice.
     fn clamped(&self, raw: f64) -> f64 {
-        raw.clamp(Self::get(&self.min), Self::get(&self.max))
+        within(raw, Self::get(&self.min), Self::get(&self.max))
     }
+}
+
+/// `f64::clamp` panics while a min above the cell's default max has arrived
+/// before its max (docs/traps.md, the slider whose min arrived first).
+fn within(v: f64, min: f64, max: f64) -> f64 {
+    v.max(min).min(max.max(min))
 }
 
 /// The control's declared shape, re-applied whenever any of the five numbers
@@ -34125,7 +34131,7 @@ fn winui_range_shape(pair: &RangePair, quiet: &std::sync::atomic::AtomicBool) ->
                 slider.SetSmallChange(small)?;
                 slider.SetLargeChange(small * 10.0)?;
             }
-            slider.SetValue(SliderCell::get(value).clamp(min, max))?;
+            slider.SetValue(within(SliderCell::get(value), min, max))?;
         }
         Ok(())
     })();
@@ -34590,7 +34596,7 @@ fn winui_number_shape(
         field.SetMaximum(max)?;
         field.SetSmallChange(step)?;
         field.SetLargeChange(step * 10.0)?;
-        field.SetValue(SliderCell::get(&cell.committed).clamp(min, max))?;
+        field.SetValue(within(SliderCell::get(&cell.committed), min, max))?;
         let text: bindings::Windows::Globalization::NumberFormatting::INumberFormatter2 =
             KayaNumberText { cell: cell.clone() }.into();
         field.SetNumberFormatter(&text)

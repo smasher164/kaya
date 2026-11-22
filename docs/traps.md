@@ -22084,3 +22084,39 @@ the marks). Measured with a template twin of the live case in
 stamping now runs after the template checks (nested bodies close and are
 checked on their own, so no parent check ever sees a stamped place), and the
 same test is the guard.
+
+
+## Aurora Cut's first screen on five lanes (measured 2026-11-22)
+
+**A WinUI slider whose minimum is above 1 panicked.** The slider's props reach
+the WinUI arm one write at a time (min, max, value, step) and the cell re-applies
+its whole shape at each, so after `min = 2` and before `max = 20` it held min 2
+against the cell's default max 1.0, and `f64::clamp(2.0, 1.0)` panicked inside
+the transaction ("min > max, or either was NaN. min = 2.0, max = 1.0"): the
+editor's zoom slider (2 to 20 s) never mounted. No scene had declared a slider
+whose minimum sat above 1. `within()` in crates/kaya/src/winui/mod.rs clamps
+without the panic; GUARD: cut_bin_rust on the windows lane.
+
+**media3's `resizeWithContentScale` throws when asked an intrinsic size.**
+A hugging row whose children are columns pins itself with
+`Modifier.height(IntrinsicSize.Min)` (KayaCompose.kt, `kayaHugCross`), and a
+video view under it was asked its max intrinsic height; media3's modifier built
+`Constraints` from the query and threw `IllegalArgumentException: Can't
+represent a width of 0 and height of 1207959552 in Constraints` on the main
+thread, killing the app at mount. The surface now sits in `KayaNoIntrinsics`
+(KayaMedia.kt), which answers no intrinsic size, so the box's `aspectRatio`
+answers it. GUARD: cut_bin-compose (two video views under the editor's top
+row). The leg log carried only the stack's last 30 frames, so the exception's
+sentence was missing: tools/android/run-emulator.py's `crash_heads` now prints
+a FATAL EXCEPTION's lines down to its first frame and every `Caused by:`
+(proved by putting the old KayaMedia.kt back: the leg log printed the
+IllegalArgumentException line).
+
+**The emulator pool's player draws no frame of `h264_frames.mp4`.** On the
+API 35 pool an ExoPlayer over the B-frame clip (an edit list two frames in)
+reported "state 3, 2000 ms buffered, 8 input(s) queued, 0 frame(s) rendered"
+paused, and the same with 0 rendered after playing to `ended`, while
+`h264_aac.mp4` drew at once in the same view. The reader's frames of the same
+file are read by MediaMetadataRetriever and are fine (media_reader). cut_bin
+therefore reads the clip monitor's picture on Red; a scene that wants the
+Bands picture on Android cannot have it from a player on this pool.

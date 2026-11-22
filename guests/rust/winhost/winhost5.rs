@@ -19,4 +19,5 @@ host! {
     sizepolicy = "../sizepolicy.rs",
     stampbefore = "../stampbefore.rs",
     layersvideo = "../layersvideo.rs",
+    cut = "../cut.rs",
 }
