@@ -39,6 +39,7 @@ from collections import deque
 WORK = pathlib.Path("/work")
 PWSYNTH = os.environ.get("KAYA_PWSYNTH", "/tmp/pwsynth/pwsynth")
 FORMAT_FIRST = str(pathlib.Path(PWSYNTH).parent / "formatfirst.so")
+LATE_PERMISSIONS = str(pathlib.Path(PWSYNTH).parent / "latepermissions.so")
 PORTAL_DIRS = "/opt/kaya-portal"
 DEVICES = (
     ("camera", "kaya-synthetic-camera-1", "kaya Synthetic Camera 1", "C83C1E"),
@@ -78,6 +79,23 @@ context.modules = [
 ]
 """
 FAR_END_NODES = ("kaya-null-sink", "echo-cancel-sink")
+# A CAMERA REMOTE FROM A PORTAL PIPEWIRE DOES NOT KNOW gets the camera nodes
+# by id, as a desktop's portal remote does (docs/traps.md, the chat call's
+# camera link PipeWire refused).
+PORTAL_REMOTE_CONF = """access.permission-managers = [
+    { name = "kaya-camera-remote"
+      default_permissions = "all"
+      rules = [
+          { matches = [ { media.class = "Video/Source" } ]
+            actions = { set-permissions = "all" } }
+      ]
+    }
+]
+access.rules = [
+    { matches = [ { application.name = "xdg-desktop-portal", pipewire.access = "unrestricted" } ]
+      actions = { update-props = { permission_manager_name = "kaya-camera-remote" } } }
+]
+"""
 # The processes this leg may leave nothing of, by the name /proc gives.
 STACK = ("pipewire", "wireplumber", "pwsynth", "xdg-desktop-portal", "xdg-desktop-por",
          "xdg-permission-store", "xdg-permission-", "dbus-daemon", "python3")
@@ -101,6 +119,15 @@ def route_findings(regime, lines):
             out.append(f"FAILED — the {regime} regime's camera took the route `{said}`, "
                        f"so the route under test is not the one measured")
     return out
+
+
+def pipewire_refusals(text):
+    """WirePlumber's log split in two: every error PipeWire answered one of its
+    requests with, and the rest without libpipewire's own core chatter."""
+    lines = text.splitlines()
+    refused = [line for line in lines if "core_event_error" in line]
+    rest = [line for line in lines if " pw.core " not in line]
+    return refused, "\n".join(rest)
 
 
 def parse_launch(text):
@@ -184,6 +211,13 @@ def self_test():
     expect("portal regime, a denied portal", route_findings("portal", [ROUTE + "portal-denied (response 1)"]), True)
     expect("no route printed", route_findings("portal", ["KAYA_SELFTEST: OK"]), False)
     expect("a guest that is not there", start_guest(["/nonexistent/kaya-guest"], dict(os.environ))[1], True)
+    refused, rest = pipewire_refusals(
+        "D 1 pw.core core.c:115:core_event_bound_props: bound 100\n"
+        "D 2 pw.core core.c:64:core_event_error: res:-1 (Operation not permitted) msg:\"link-factory\"\n"
+        "N 3 wp-event-dispatche failed: link failed\n")
+    expect("PipeWire's refusals kept and its core chatter cut",
+           len(refused) != 1 or "link-factory" not in refused[0] or rest != "N 3 wp-event-dispatche failed: link failed",
+           False)
     addr, pid = parse_launch("DBUS_SESSION_BUS_ADDRESS='unix:abstract=/tmp/x,guid=1';\n"
                              "export DBUS_SESSION_BUS_ADDRESS;\nDBUS_SESSION_BUS_PID=42;\n")
     checks += 1
@@ -192,7 +226,7 @@ def self_test():
     for f in failed:
         say(f"SELF-TEST {f}")
     say(f"self-test: {checks} checks, {len(failed)} failed")
-    return 1 if failed or checks < 7 else 0
+    return 1 if failed or checks < 8 else 0
 
 
 def main(argv):
@@ -217,6 +251,10 @@ def main(argv):
     stack_env["XDG_DATA_HOME"] = str(home / "data")
     stack_env["XDG_CONFIG_HOME"] = str(home / "config")
     stack_env["KAYA_CAPTURE_LEG"] = marker
+    # The reason PipeWire gave for a request it refused, a link's among them,
+    # reaches WirePlumber's log only at libpipewire's debug level (docs/traps.md,
+    # the chat call's camera link PipeWire refused).
+    stack_env["WIREPLUMBER_DEBUG"] = "N,pw.core:D"
     far_end = bool(os.environ.get("KAYA_CAPTURE_FAR_END"))
     if far_end:
         if not os.access(FORMAT_FIRST, os.R_OK):
@@ -226,6 +264,15 @@ def main(argv):
         drop_in = home / "config" / "pipewire" / "pipewire.conf.d"
         drop_in.mkdir(parents=True)
         (drop_in / "kaya-far-end.conf").write_text(FAR_END_CONF, encoding="utf-8")
+    if regime == "portal":
+        wp_drop_in = home / "config" / "wireplumber" / "wireplumber.conf.d"
+        wp_drop_in.mkdir(parents=True)
+        (wp_drop_in / "kaya-camera-remote.conf").write_text(PORTAL_REMOTE_CONF, encoding="utf-8")
+    if os.environ.get("KAYA_NOTIFY_GRANT_CAMERA"):
+        if not os.access(LATE_PERMISSIONS, os.R_OK):
+            say(f"no {LATE_PERMISSIONS} (run-suites.sh's build_pwsynth)")
+            return 1
+        env["LD_PRELOAD"] = " ".join(p for p in (env.get("LD_PRELOAD"), LATE_PERMISSIONS) if p)
     dirs = env.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
     sessionmgr = [sys.executable, str(WORK / "tools/linux/sessionmgr.py")]
     if regime == "portal":
@@ -377,6 +424,11 @@ def main(argv):
                 pass
         for name, path in logs.items():
             text = path.read_text(encoding="utf-8", errors="replace").strip()
+            if name == "wireplumber":
+                refused, text = pipewire_refusals(text)
+                print(f"--- wireplumber: the requests PipeWire refused ({len(refused)}) ---", file=sys.stderr)
+                for line in refused[-20:]:
+                    print(line, file=sys.stderr)
             if text:
                 print(f"--- {name} ---\n{text[-4000:]}", file=sys.stderr)
         left = []

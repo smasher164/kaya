@@ -884,7 +884,9 @@ build_pwsynth() {
         && cc -O2 -Wall -Wextra -Werror -o /tmp/pwsynth/pwsynth /work/tools/linux/pwsynth/pwsynth.c \
             "${pw_flags[@]}" -lm \
         && cc -O2 -Wall -Wextra -Werror -shared -fPIC -o /tmp/pwsynth/formatfirst.so \
-            /work/tools/linux/pwsynth/formatfirst.c "${pw_flags[@]}" -ldl
+            /work/tools/linux/pwsynth/formatfirst.c "${pw_flags[@]}" -ldl \
+        && cc -O2 -Wall -Wextra -Werror -shared -fPIC -o /tmp/pwsynth/latepermissions.so \
+            /work/tools/linux/pwsynth/latepermissions.c "${pw_flags[@]}" -ldl
 }
 run_build pwsynth build_pwsynth
 

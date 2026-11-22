@@ -1739,7 +1739,7 @@ it: hold the streaming thread before setcaps's wait (a pad probe) so the
 Format arrives first. A binding-free change in crates/kaya/src/gtk/voice.rs;
 the wall is the farend legs on both protocols.
 
-## WATCH — linux chatcall-go-x11: the app's capture read "frames none, samples none" with both synthetic devices offered (seen once, the 06e197ac matrix, 2026-11-03); the graph is read at a refused capture step now
+## ~~WATCH — linux chatcall-go-x11: the app's capture read "frames none, samples none" with both synthetic devices offered (seen once, the 06e197ac matrix, 2026-11-03); the graph is read at a refused capture step now~~ RESOLVED 2026-11-22, a lane cause: the chat call's camera portal is the notification leg's, on a bus PipeWire's module-portal never watched, so the app's camera remote arrived "unrestricted" and the portal's own ANY=0 could land after WirePlumber's ANY=rwxml, leaving the remote unable to read the camera node; the link factory refused the link (EPERM) and nothing retried it. tools/linux/capture-leg.py now gives such a remote the camera nodes by id, as WirePlumber's portal permission manager does on a desktop, and tools/linux/pwsynth/latepermissions.c makes that portal restrict its remote late on every chat call leg; with the rule cut both chatcall legs went red, with it 10 of 10 passed in five filtered runs (docs/traps.md, the chat call's camera link PipeWire refused). The bundle prints every request PipeWire refused WirePlumber (check-flightrec NV2).
 KEY: chatcall-go-x11, capture 0 reads frames none, 0 samples arrived in the last 1000 ms, pwsynth, kaya-synthetic-camera-1, step-failed capture
 
 Run 20261104T001424Z-008412: "capture 0 reads frames none, samples none,
@@ -1764,6 +1764,34 @@ capture's first link was refused by PipeWire and nothing retried it; a
 reselected device makes a new stream, which links. Next: read why the link did
 not activate (the port formats at that moment) and whether kaya's stream
 should reconnect when its node sits unlinked past a bound.
+
+## DEFECT — a GTK capture whose camera link never comes freezes the app for 30 s (read 2026-11-22)
+KEY: pipewiresrc, wait_negotiated, GST_PIPEWIRE_DEFAULT_TIMEOUT, open_devices, set_state, main thread, samples none
+
+pipewiresrc negotiates inside READY to PAUSED and waits up to 30 s for its
+stream to be linked (gstpipewiresrc.c of PipeWire 1.6.9, wait_negotiated), and
+crates/kaya/src/gtk/capture.rs's open_devices calls set_state(Playing) on the
+GTK main thread. The chat call's refused camera link (docs/traps.md) showed
+both halves: the window stopped painting for the 30 s and the microphone
+source, changed after the camera's, never started, so the capture read
+"samples none" too. On a desktop it takes a link that never forms (a
+permission, a session manager that never links). The route is to change the
+pipeline's state off the main thread, as the voice's pw_stream does, and to
+report a capture whose link has not come within a bound as failed.
+
+## WATCH — linux chatcall-go-wayland: the audio-only call read 460 Hz for 440 (seen once, the 74a26ba6 matrix, 2026-11-22)
+KEY: chatcall-go-wayland, samples 460 Hz, 36608 samples arrived in the last 1000 ms, pwsynth, kaya-synthetic-microphone-1, ERR
+
+Run 20261122T150911Z-000431's third red step: `expect_capture 0 "frames none,
+samples 440 Hz"` after the hang-up read "samples 460 Hz ... 36608 samples
+arrived in the last 1000 ms at a declared 48000 Hz; upward crossings every
+71/109/110 samples", the median a 440 Hz tone with gaps in it. It was the
+first time that leg's microphone 1 streamed (the first call's never started,
+the DEFECT above), and pw-top's first sample already read ERR 76 on
+kaya-synthetic-microphone-1, then held there. tools/linux/pwsynth/pwsynth.c
+fills its audio buffers from a process callback on its main loop (no
+PW_STREAM_FLAG_RT_PROCESS), which a loaded host can make late. On the next
+sighting: whether the ERR count climbed across the step's window.
 
 ## WATCH — three reds of the 72b602fb matrix, each green alone (2026-11-03)
 KEY: music_header-python-wayland, checkbox@like checked reads on, colorpanel_rust, HexTextBox, music_dock-python, full_play_pause, player_command

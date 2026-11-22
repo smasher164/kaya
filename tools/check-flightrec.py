@@ -228,6 +228,10 @@ def census_voice_graph(src):
     if '"step-failed voice" in line' not in loop or '["pw-link", "--links", "--id"]' not in loop:
         return ["linux: capture-leg no longer reads the PipeWire links at the first refused "
                 "voice step"]
+    if ('stack_env["WIREPLUMBER_DEBUG"] = "N,pw.core:D"' not in body
+            or 'refused, text = pipewire_refusals(text)' not in body):
+        return ["linux: capture-leg no longer prints the requests PipeWire refused WirePlumber "
+                "(docs/traps.md, the chat call's camera link PipeWire refused)"]
     return []
 
 
@@ -3286,6 +3290,9 @@ nv1 = doctored(CAPTURE_LEG, r'"step-failed voice" in line', '"step-failed voice"
                "NV1 the voice graph never read")
 gate.negative("NV1 a voice red without the graph it ran in",
               lambda: census_voice_graph(nv1), want="PipeWire links")
+nv2 = doctored(CAPTURE_LEG, r'"N,pw\.core:D"', '"N"', "NV2 PipeWire's refusals never logged")
+gate.negative("NV2 a refused camera link without the reason PipeWire gave",
+              lambda: census_voice_graph(nv2), want="requests PipeWire refused")
 nd3 = doctored(COMPOSE, r'kayaTraceSheet\("documents_sheet", state\)', "Unit",
                "NDS1 the sheet's moves untraced")
 gate.negative("NDS1 a documents sheet whose moves the trace does not show",
@@ -4429,6 +4436,6 @@ for label, pattern, repl, shell, want in (
         reader = gate.doctor(label, reader, pattern, repl)
     gate.negative(label, lambda: verdict_reader_checks(reader, shell_text), want=want)
 
-gate.negatives_ran(330 + (5 if DRIVES else 0))
+gate.negatives_ran(331 + (5 if DRIVES else 0))
 gate.verdict(f"{len(TABLE)} lanes, "
              f"{sum(len(v) for v in TABLE.values())} sections")

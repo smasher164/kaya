@@ -22208,3 +22208,45 @@ mouse's drop found no target ("released on no hover at all"). The editor keeps
 the column fill and puts the clip monitor beside the bin, which lifted the
 timeline; the narrow desktop timeline is on the review page for the
 maintainer.
+
+## The chat call's camera link PipeWire refused (measured 2026-11-22)
+
+linux chatcall-go read "frames none, samples none" at its first capture twice
+in matrices (x11 06e197ac, wayland 74a26ba6), WirePlumber logging `link
+failed: 1 of 1 PipeWire links failed to activate` and nothing retrying it. A
+probe replaying kaya's GTK capture pipeline in the chat call's topology
+(capture-leg.py portal around notify-leg.sh portal) reproduced it in the
+container under load, 3 of 12 stacks, and never unloaded (240 of 240 opens).
+With WirePlumber's and PipeWire's debug on, the link factory answered "can't
+link ports 43 and 101: Operation not permitted": the app's camera remote could
+not read the camera node.
+
+The camera portal the app uses is the notification leg's, on its own bus, and
+PipeWire's module-portal watches capture-leg's bus, so it knows only the other
+portal's pid. The app's remote therefore arrives as an ordinary unrestricted
+client: WirePlumber writes it ANY=rwxml, and the portal, on its own
+connection, restricts the same remote to the core and the client-node factory
+with ANY=0 before handing the fd over. Whichever write lands last wins; when
+the portal's does (WirePlumber 21.069650, portal 21.069665 in the read run),
+the remote sees no camera, the link is refused at creation, and a stream with
+node.dont-reconnect is never linked again. On a desktop there is one bus,
+module-portal tags the remote `pipewire.access = portal`, and WirePlumber's
+portal permission manager grants the camera nodes by id, which the portal's
+ANY=0 does not touch.
+
+The lane now does the same: capture-leg's portal regime gives WirePlumber a
+permission manager that grants Video/Source nodes by id to an
+xdg-desktop-portal client PipeWire calls unrestricted, and
+tools/linux/pwsynth/latepermissions.c, preloaded into a guest whose camera
+portal is the notification leg's, makes that portal restrict its remote 300
+ms late, so WirePlumber writes first on every run. With the rule cut and the
+preload on, 0 of 12 opens delivered a frame; with both, 20 of 20. At the
+first refused capture step the bundle now prints `pw-cli get-permissions` for
+the owner of every camera stream (forced red: "default: -----, 0: rwx--,
+12: r----", the camera absent); check-flightrec NV2.
+
+The same read found a kaya defect it did not cause: pipewiresrc negotiates
+inside READY to PAUSED and waits up to 30 s for a link, and kaya's GTK
+capture calls set_state on the main thread, so a capture whose link never
+comes freezes the app for 30 s and the microphone source behind it never
+starts (the "samples none" half). docs/deferred.md holds it.
