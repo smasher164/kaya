@@ -1572,6 +1572,13 @@ declaration/request principle:
   uniform, with materialization documented as platform flavor: the
   title bar on the desktops, UIScene.title on iOS (the app switcher
   and Stage Manager show it), the Activity task label on Android.
+  On Android the title is drawn on the screen only in the top bar, and
+  a window wears that bar only when it has a menu catalog, a covered
+  navigation entry or documents: a stated platform convention (ruled
+  2026-12-03), so a titled window with none of the three shows its title
+  in Recents alone, and every demo app declares a catalog
+  (tools/lib/demo_catalog.py, run by tools/check-steps.py; the music app
+  and the portfolio wait on a ruling, docs/deferred.md).
   Initial size is an ADVISORY REQUEST on every platform — not a
   mobile carve-out but the truth everywhere, since a tiling window
   manager on Linux overrides it too; defining it as a request keeps

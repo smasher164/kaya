@@ -1,7 +1,8 @@
 # The video editor — the forcing app for drag and drop, sliders and video (design pass, 2026-09-03)
 
-Status: BUILT 2026-11-22 as Aurora Cut (§9): six screens, each scene shared
-verbatim and green on five lanes; the review page is
+Status: BUILT 2026-11-22 as Aurora Cut (§9), RELAID 2026-12-04 to the
+maintainer's rulings on the layout review (§9.2, §9.6): six screens, each
+scene shared verbatim and green on five lanes; the first review page is
 https://claude.ai/artifact/Bd1SYtDaM2dtiArUvpWnUC. Open: §9's settled choices
 and parked items for the maintainer, and docs/deferred.md's two Aurora Cut
 entries (the next slice; WinUI's paused cut picture).
@@ -237,21 +238,44 @@ Restoration (§9.5) is the sixth scene, over the finished app.
 
 ### §9.2 Desktop and phone
 
-On the desktops the window (1180x860) is the familiar editor layout: a top
-row holding the bin, the clip monitor and the program monitor side by side
-(settled by the build: the clip monitor under the bin pushed the timeline
-below the Windows VM's screen); the timeline, its sliders and the sequence list fill the width
-below, with no scroll. On the phones (no auxiliary windows) the top row's
-axis is vertical and nothing in it grows, and the whole screen sits in one
-scroll, so it reads top to bottom as bin, clip monitor, program monitor,
-timeline. Settled by the build, for review: the phones keep one screen
-rather than taking sections ("Media" and "Edit" in a bar, iMovie's media
-browser), because one tree keeps every scene byte-identical on the five
-lanes; the cost is that the sequence's rows sit below a phone's window, so
-the Android lane drops the one drag that starts there and two selection
-reads (tools/lib/lanes/android.py). Sections are the alternative if the
-maintainer prefers the phone split. (Built first with `stack_when`, the
-growing columns collapsed to nothing inside the phone's scroll on Compose.)
+RULED 2026-12-03 (the maintainer's R1 a and R8 on the layout review,
+charges/cut-layout-review-notes.md §5), BUILT 2026-12-04. One tree and one set
+of scene scripts, shared verbatim; the guest branches once on
+`capabilities().aux_windows`, and the scenes address every widget by
+`a11y_id`, so the order of the two trees never reaches them.
+
+On the desktops the window (1180x860) has an editor's three bands. The top
+band grows: the media bin (a heading, Import…, the cards in a scroll of their
+own; it grows and is capped at 300 points), the clip monitor and the program
+monitor, each picture growing to its stage at its own aspect, with the program
+timecode and the program's name on an overlay at the picture's top leading
+corner. Under it a tool strip: the playhead's timecode field, previous edit,
+Play/Pause and next edit at the leading end, and the zoom (its slider capped at
+180 points) at the trailing end. Then the timeline, filling the width and
+growing into the spare height (R5 b), the scrubber under it, the inspector row
+(the trim range for the selected placed clip) and the sequence list in a scroll
+of its own.
+
+On the phones nothing scrolls the page. The program monitor is fixed at the
+top, the full width at 16:9; under it the tools in two rows (the transport and
+the scrubber, then the timecode field and the zoom) and the timeline at its
+natural height; under those ONE scroll holds the inspector row, the bin (its
+cards, then the clip monitor with Play and Append to Timeline, inside the
+bin's group) and the sequence list. This is the shape phone editors share for
+their top half: the picture and the timeline never leave the screen. Settled
+by the build, for review: the app scrolls a card or a placed clip into view
+when it is picked or dropped, and an imported clip's card when it arrives,
+since on a phone the scroll under the monitor is about 230 points tall; the
+phones' timeline is 96 points tall (the desktops' natural is 160 and grows).
+
+The window declares a menu catalog: File > Import… (primary+i, promoted to the
+phones' top bar and the desktops' toolbar), Edit > Delete Clip (enabled while a
+placed clip is selected), Clip > Append to Timeline, Playback > Play/Pause, View
+> Zoom In and Zoom Out (primary+equal, primary+minus). On Android the catalog is
+what puts the top bar, and the title in it, on the screen (DESIGN.md, Windows).
+Settled by the build, for review: Play/Pause and Append carry no shortcut
+(space and a bare E are outside DESIGN.md's shortcut floor, so either would be
+new surface), and there is no Undo or Redo yet (§9.7).
 
 ### §9.3 The data model
 
@@ -338,16 +362,29 @@ have yet.
 
 ### §9.6 The look
 
-The demo apps each took their own look (the music app's vivid album
-header, the chat app's round pictures, the editor's find bar). Aurora Cut's
-is the screening room, built only from kaya's existing styling surface: the
-two monitors sit on a dark gradient ground (`ground_gradient` with a near
-black), as an editing suite's monitors sit in the dark; the bin's clips
-are activatable rounded cards with hover and selection; the program
-monitor's timecode is an overlay panel on the picture (`Tint::Overlay`);
-the timeline is the canvas's own roles (the series role for clip edges and
-the waveform, the down role, kaya's red, for the playhead), so it follows
-the appearance. Settled by the build, for review.
+RULED 2026-12-03 (the maintainer's R7 a), BUILT 2026-12-04. The two monitors
+sit on stages filled with the app's own near black (`filled_color(STAGE)`, the
+data-colour fill of docs/looks-plan.md §3.2, confirmed for a monitor's stage),
+inset 12 points, so the pictures sit on black in both appearances and kaya
+chooses the stage's text colour; the app otherwise follows the system. The
+first reading of this section asked for a dark `ground_gradient`, which draws a
+wash toward the window's own ground and read as grey in the light appearance on
+every lane (the layout review's captures). "Media" is a heading; the bin's
+clips are activatable rounded cards with hover and selection; the sequence's
+rows are two-line cells (the name over a caption line of the start and the in
+and out points, one line each, so no lane wraps them its own way); the program
+monitor's timecode and name are an overlay panel on the picture
+(`Tint::Overlay`); Play/Pause is a symbol button between previous edit and next
+edit. The timeline is the canvas's own roles, so it follows the appearance:
+V1 and A1 named in a 22 point gutter drawn over the tracks' leading edge (a
+reserved gutter would make a drop's time a different fraction of the width on
+each lane), each clip's name on its filmstrip in a ground pill, the series role
+for clip edges and the waveform, kaya's red (the down role) for the playhead.
+Settled by the build, for review: the selected clip keeps the series outline,
+since the canvas has no accent paint (an `accent` role would be new canvas
+surface); Play and Append to Timeline sit under the clip monitor's stage, not
+on it, because a native button on the near-black fill keeps the platform's
+dark title on several lanes.
 
 ### §9.7 What the app does not do, and what is parked
 
@@ -360,9 +397,11 @@ the appearance. Settled by the build, for review.
   project FILE (Save, Save As, Open, Open Recent over `.cutproj` files);
   the session store restores the one open project meanwhile.
 - Parked: a drag from Finder or Files straight onto the timeline (dnd's
-  file drops exist; the bin's Import is the route in this slice), and
-  dragging a clip's edges on the canvas itself (the canvas takes no
-  pointer gestures; the trim range is the trim).
+  file drops exist; the bin's Import is the route in this slice).
+- RULED IN 2026-12-03 (the maintainer's R6) as the next kaya feature, its
+  own charge: pointer gestures on a canvas (press, drag and release with the
+  point), so the timeline is scrubbed and a clip's edges trimmed by hand.
+  Until it is built the scrubber slider and the trim range stay.
 - No new kaya surface is needed by §9.1 to §9.6: every call is a ruled,
   built one (canvas and `draw_image`, the reader, the player and video
   view, `layers`, `range`, sliders with `step` and commit, drag and drop

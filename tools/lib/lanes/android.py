@@ -592,25 +592,12 @@ MODS = {
                            'expect label@caption "fullscreen";expect_fullscreen on;'
                            'expect_insets "none/none";expect_safe image@picture bleeds;'
                            'expect_safe canvas@ground bleeds;expect_safe label@caption;'},
-    # The placed clip's handle sits below the window on a phone's one stacked
-    # screen when the drag starts, and the injected press finds nothing
-    # (docs/video-editor-plan.md §9.2; the other four lanes run it).
-    "cut_drag": {"drop": ((("drag canvas@placed_still[p3]", "expect_drop_at canvas@timeline 90%",
-                            'expect label@placed_start[p1] "00:00:00:00"',
-                            'expect label@placed_start[p3] "00:00:04:00"'),
-                           "expect_title", "the sequence's handle is below a phone's window"),)},
-    # The sequence's rows are below a phone's window, so a selected read finds
-    # them unrealized; the trim's own label says which clip is selected.
-    "cut_trim": {"drop": ((("expect_selected row@placed[p1] on",),
-                           "expect=label@trim_points", "the sequence's rows are below a phone's window"),
-                          (("expect_selected row@placed[p2] on", "expect_selected row@placed[p1] off"),
-                           "expect=label@trim_points", "the sequence's rows are below a phone's window"))},
     # The pool's player draws no frame of Bands' B-frame stream (docs/traps.md,
     # Aurora Cut's first screen); the label still names the clip and its time.
-    # The clip monitor fills its stage column here, so the ground `"none"`
-    # reads beside it is the page's, not the stage's (docs/media-plan.md §3).
-    "cut_bin": {"drop": ((('expect_video_ink video@clip_monitor "none"',),
-                          "expect_video_box", "the ground beside the monitor is outside its stage"),)},
+    # The helper IME takes half the phone's window while the timecode is
+    # typed, and the fixed program stage gives up its height under it.
+    "cut_timeline": {"drop": ((("expect_no_clipping",),
+                               "expect=label@program_tc", "the helper IME takes half a phone's window"),)},
     "cut_monitor": {"drop": ((('expect_video_ink video@program_monitor "505050"',),
                               "expect=label@program_name", "the pool's player draws no frame of Bands"),)},
     "dnd": {"drop": ((("drag_file",

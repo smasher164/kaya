@@ -44,6 +44,39 @@ with the driver's 100s deadline beside it), an editor scene split in two, or
 the provider's stall itself. Recommendation: split the scene, since editor-go
 passes at 56 to 119s with no stall and its length alone leaves no margin.
 
+## GAP — a video view grown in a row keeps its natural size on SwiftUI (docs/traps.md, Aurora Cut's relayout; 2026-12-04)
+
+KEY: grown_box, video grown in a row, layers grown in a row, KayaFlex.
+docs/media-plan.md §3 rules that a video view (or a `layers` whose base is
+one) grown in a row widens to its share, its height following. On the mac a
+row holding `video(...).grow(1)` inside a stage column kept the clip's natural
+160x90, centred (measured 2026-12-04 while relaying Aurora Cut, which now grows
+the view in the stage column instead). Not read on the other four backends.
+Next: a farend-style scene line for the row form on five lanes, then the fix in
+KayaSwiftUI's row path.
+
+## RULING — a menu catalog for the music app and the portfolio (docs/video-editor-plan.md §9.2; 2026-12-04)
+
+KEY: demo_catalog, PENDING, menu catalog, music.py catalog, portfolio.py catalog, expect_inset under a menu, menu strip, album header ground_reach.
+The maintainer's R2 b (2026-12-03) keeps Android's rule that a window's
+title is on the screen only in the top bar, which a window wears only with a
+catalog, a covered entry or documents, and asks every demo app to declare a
+catalog. Aurora Cut, the editor, the task manager and (since 2026-12-04, a
+Conversation menu with Call and Video Call on the open conversation) the chat
+app do. The music app and the portfolio do not, and giving them one was
+measured on five lanes and is not only an app change (charges/cut-relayout
+only6): on Android the music app gains a top bar over the album header that
+bleeds under the status bar (music_header, music_headerdark and
+music_playlist red: `ground_reach none`, a track name clipped by its
+parents), and GTK's and WinUI's `expect_inset` read the menu strip or bar
+instead of the mounted root under a catalog (portfolio's `expect_inset 16`
+read 0 on GTK and 40 on WinUI; music_header's WinUI reads "24 -16"). The two
+apps sit in tools/lib/demo_catalog.py's PENDING table meanwhile.
+Recommendation: give both a catalog (music: Playback with Play/Pause, Next,
+Previous; portfolio: View with Transactions), fix both inset readers to read
+the mounted root under a menu, and rule whether the music app's phone screens
+take the top bar or the album header keeps the top of the screen.
+
 ## GAP — WinUI keeps the old picture when a paused player is newly shown by its video view (Aurora Cut's program monitor, 2026-11-22)
 
 KEY: paused cut, program monitor, newly shown, SetVideoPlayer, cut_monitor.

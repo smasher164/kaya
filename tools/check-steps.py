@@ -33,6 +33,7 @@ from lanes import ios as ios_lane
 from lanes import mac as mac_lane
 from lanes import win as win_lane
 from packaging import identity as app_identity
+import demo_catalog
 import flightrec_lane
 from packaging import windows as win_package
 import scene_cut
@@ -1153,6 +1154,9 @@ if title_missing:
     print("\n".join(title_missing), file=sys.stderr)
     status = 1
 scene_rs = read_rel("crates/kaya/src/scene.rs")
+for _line in demo_catalog.run(ROOT, selftest_fail):
+    print(f"check-steps: {_line}", file=sys.stderr)
+    status = 1
 title_wall = title_wall_lint(scene_rs)
 if title_wall:
     print("\n".join(title_wall), file=sys.stderr)

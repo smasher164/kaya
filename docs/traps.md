@@ -22552,3 +22552,45 @@ and 60 px off the source; the source made deaf to button 1). Not yet fixed:
 the next sighting's sentence says whether the box moved, and the likely fix is
 a drag verb that aims only at a box that held still across two reads some
 frames apart.
+
+## Aurora Cut's relayout on five lanes (measured 2026-12-04)
+
+The ruled layout (docs/video-editor-plan.md §9.2) took six filtered runs to
+settle; each of these cost a run and none is visible from the code.
+
+- A VIDEO VIEW GROWN IN A ROW DID NOT WIDEN ON THE MAC. In a stage column, a
+  row holding `video(...).grow(1)` (and a row holding `layers(...).grow(1)`)
+  kept the clip's natural 160x90, centred, where docs/media-plan.md §3 says a
+  grown box in a row widens to its share and its height follows. Grown in the
+  stage COLUMN, with the stage filling a growing row, it widened to its stage
+  at 16:9. Aurora Cut uses the column form; the row form is unfixed
+  (docs/deferred.md, the GAP on a video grown in a row).
+- COMPOSE GIVES WEIGHTS THE WHOLE REMAINING HEIGHT. On the phones the program
+  stage (grow 1.2), the timeline (grow 0.3) and the lower scroll (grow 1) shared
+  what the fixed children left in proportion to their weights, so the timeline
+  drew 55px, below its 112 natural, where SwiftUI and GTK add a share to each
+  grower's natural. The phones' timeline does not grow now; the stage's weight
+  (0.8 against the scroll's 1) puts the program picture at about 292 of 328dp.
+- A SCROLL UNDER A FIXED MONITOR IS ABOUT 230 POINTS TALL ON A PHONE, so a
+  read that needs pixels (an ink, a selection, an injected drag) misses a card
+  or a row below it. The app scrolls a picked card, a picked or dropped placed
+  clip and an imported clip's card into view (`scroll_to_row` on the For); the
+  harness's own `scroll_to_row` verb refuses a For that is not a windowed tier
+  ("not a windowed tier on this backend"), so a scene cannot do it for a plain
+  For. A `scroll_end` on the desktops' sequence scroll pushed the FIRST row
+  under the scroll's top edge in the Windows VM's 752pt window, and the drag
+  from it began no drag.
+- `grow` inside a scroll is refused at the root ("has nothing to divide"), for a
+  column and for a video alike: the phones' clip monitor sits in the lower
+  scroll and grows on the desktops only.
+- A NATIVE BUTTON ON THE NEAR-BLACK STAGE KEPT ITS DARK TITLE on the mac
+  (`filled_color` chooses the text colour of labels, not of a native button), so
+  Play and Append to Timeline sit under the clip monitor's stage.
+- WITH THE KEYBOARD UP the phones' fixed program stage gives up its height, and
+  `expect_no_clipping` (cut_timeline, the WinUI timecode field's guard) read the
+  overlay's caption squeezed: Android's helper IME "70x0px", iOS "66pt wide,
+  narrower than its longest word". Both phone lanes drop that one step.
+- A WINDOW MENU CATALOG MOVES TWO HARNESS READS: GTK's `expect_inset` read the
+  menu strip (0) and WinUI's the menu bar (40) instead of the mounted root, and
+  Android's top bar arrives over a screen that bled under the status bar
+  (docs/deferred.md, the RULING on the music and portfolio catalogs).

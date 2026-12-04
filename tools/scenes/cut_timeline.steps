@@ -9,7 +9,7 @@ expect label@clip_duration[bands] "00:00:02:00"
 click row@clip[red]
 click button@append
 click row@clip[bands]
-click button@append
+menu_activate "Clip>Append to Timeline"
 expect label@placed_name[p1] "Red"
 expect label@placed_start[p1] "00:00:00:00"
 expect label@placed_name[p2] "Bands"

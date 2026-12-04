@@ -83,6 +83,17 @@ func App() *kaya.App {
 		var thread kaya.SumCollection[string, Message]
 		var threadList kaya.Widget
 		sent := 0
+		convoMenu := tx.Window(0).Menu("Conversation")
+		convoMenu.Item("Call").OnActivate(func(tx *kaya.Tx) {
+			if c := convs[open]; c != nil {
+				phone.start(tx, c, false)
+			}
+		})
+		convoMenu.Item("Video Call").OnActivate(func(tx *kaya.Tx) {
+			if c := convs[open]; c != nil {
+				phone.start(tx, c, true)
+			}
+		})
 
 		unreadText := func(c *conversation) string {
 			if c.unread == 0 {

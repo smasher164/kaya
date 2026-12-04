@@ -80,7 +80,13 @@ untitled window shows the executable's name (docs/traps.md, the untitled
 primary); one script and three wall cuts watched. AND THE SwiftUI LIVE SET
 IS READ ON THE MAIN THREAD since 2026-11-19 (docs/traps.md, the keyed target
 read off the main thread): kayaLiveIds' precondition and the table helpers'
-hop, two cuts watched)
+hop, two cuts watched. AND EVERY DEMO APP DECLARES A WINDOW MENU CATALOG
+since 2026-12-04 (tools/lib/demo_catalog.py; DESIGN.md, Windows: on Android
+the title is on the screen only in the top bar, which a window wears only
+with a catalog, a covered entry or documents): the six guests against
+docs/roadmap/editorial.toml's demo apps, two waiting on a ruling in its
+PENDING table; the Rust and Go spellings cut, a PENDING app given a catalog
+and one roadmap rename watched)
 
 ## tools/check-shell.py
 

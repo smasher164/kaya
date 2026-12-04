@@ -15,7 +15,10 @@ use kaya::{
 const FRAME_MS: u64 = 40;
 const STILL: Viewbox = Viewbox(80.0, 45.0);
 const TIMELINE: Viewbox = Viewbox(640.0, 112.0);
+const TIMELINE_DESKTOP: Viewbox = Viewbox(640.0, 160.0);
+const TIMELINE_PHONE: Viewbox = Viewbox(640.0, 96.0);
 const RULER: f64 = 16.0;
+const GUTTER: f64 = 22.0;
 const VIDEO_TOP: f64 = 18.0;
 const VIDEO_H: f64 = 45.0;
 const AUDIO_TOP: f64 = 66.0;
@@ -276,6 +279,20 @@ fn draw_timeline(d: &mut kaya::Draw, size: Viewbox, p: &Project) {
             }
         }
         let selected = p.selected_placed.as_deref() == Some(placed.key.as_str());
+        let label_x = x0.max(GUTTER) + 2.0;
+        let label_w = (clip.name.chars().count() as f64 * 5.0 + 6.0).min((x1 - label_x - 2.0).max(0.0));
+        if label_w > 12.0 {
+            rect(d, label_x, video_top + 2.0, label_x + label_w, video_top + 14.0);
+            d.fill(Paint::Ground, FillRule::Nonzero);
+            d.text(
+                label_x + 3.0,
+                video_top + 11.0,
+                &clip.name,
+                Paint::Axis,
+                TextAlign::Start,
+                TextBaseline::Alphabetic,
+            );
+        }
         rect(d, x0, video_top, x1, video_top + video_h);
         d.stroke(
             if selected { Paint::Series } else { Paint::Axis },
@@ -304,6 +321,21 @@ fn draw_timeline(d: &mut kaya::Draw, size: Viewbox, p: &Project) {
             d.stroke(Paint::Axis, 1.0);
         }
     }
+    // The track names over the tracks' leading edge, so a point's time is
+    // still a fraction of the canvas's width on every lane.
+    for (name, top, height) in [("V1", video_top, video_h), ("A1", audio_top, audio_h)] {
+        rect(d, 0.0, top, GUTTER, top + height);
+        d.fill(Paint::Ground, FillRule::Nonzero);
+        d.move_to(GUTTER, top).line_to(GUTTER, top + height).stroke(Paint::Axis, 1.0);
+        d.text(
+            GUTTER / 2.0,
+            top + height / 2.0 + 3.0,
+            name,
+            Paint::Axis,
+            TextAlign::Middle,
+            TextBaseline::Alphabetic,
+        );
+    }
     let x = w / 2.0;
     d.move_to(x - 5.0, 0.0)
         .line_to(x + 5.0, 0.0)
@@ -325,6 +357,10 @@ enum Msg {
     Playhead(f64),
     PlayheadTyped(f64),
     Zoom(f64),
+    ZoomBy(f64),
+    PrevEdit,
+    NextEdit,
+    DeleteClip,
     Trim(f64, f64),
     TrimCommit(f64, f64),
     Dropped(kaya::Dropped),
@@ -339,6 +375,8 @@ enum Msg {
 
 struct Ui {
     bin: kaya::Collection<BinRow>,
+    bin_list: kaya::WidgetId,
+    seq_list: kaya::WidgetId,
     seq: kaya::Collection<SeqRow>,
     still: kaya::TemplateNodeId,
     placed_still: kaya::TemplateNodeId,
@@ -347,6 +385,7 @@ struct Ui {
     playhead_frames: kaya::SignalId,
     program_tc: kaya::SignalId,
     program_name: kaya::SignalId,
+    zoom: kaya::SignalId,
     zoom_label: kaya::SignalId,
     trim_low: kaya::SignalId,
     trim_high: kaya::SignalId,
@@ -359,6 +398,7 @@ struct Ui {
     program: [PlayerId; 2],
     playing: kaya::SignalId,
     stopped: kaya::SignalId,
+    can_delete: kaya::SignalId,
 }
 
 /// One program player: the placed clip it holds, and the seek to make once
@@ -531,6 +571,7 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                     );
                 }
                 editor.add_bin_row(tx, &key);
+                tx.scroll_to_row(editor.ui.bin_list, key.clone());
                 editor.probing.push(key);
                 editor.save();
                 editor.probe_next(tx);
@@ -620,11 +661,18 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                     let width = p.width.get().max(1.0);
                     start + d.point.0 / width * span
                 };
-                if let Some(key) = text.strip_prefix(CLIP_DRAG) {
+                let placed = if let Some(key) = text.strip_prefix(CLIP_DRAG) {
                     let at = editor.project.borrow().boundary_near(t);
-                    editor.insert_clip(tx, key, at);
+                    editor.insert_clip(tx, key, at)
                 } else if let Some(key) = text.strip_prefix(PLACED_DRAG) {
                     editor.move_placed(tx, key, t);
+                    Some(key.to_owned())
+                } else {
+                    None
+                };
+                // A dropped clip is shown where it went in the sequence.
+                if let Some(key) = placed {
+                    tx.scroll_to_row(editor.ui.seq_list, key);
                 }
             }),
             Msg::Playhead(v) => ctx.apply(|tx| {
@@ -636,13 +684,14 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                 editor.program_seek(tx);
                 editor.save();
             }),
-            Msg::Zoom(v) => ctx.apply(|tx| {
-                let span = v.round().clamp(2.0, 20.0);
-                editor.project.borrow_mut().span_s = span;
-                tx.write(editor.ui.zoom_label, format!("{span} s"));
-                editor.redraw(tx);
-                editor.save();
+            Msg::Zoom(v) => ctx.apply(|tx| editor.zoom_to(tx, v, false)),
+            Msg::ZoomBy(by) => ctx.apply(|tx| {
+                let span = editor.project.borrow().span_s + by;
+                editor.zoom_to(tx, span, true);
             }),
+            Msg::PrevEdit => ctx.apply(|tx| editor.jump_edit(tx, false)),
+            Msg::NextEdit => ctx.apply(|tx| editor.jump_edit(tx, true)),
+            Msg::DeleteClip => ctx.apply(|tx| editor.delete_selected(tx)),
             Msg::Trim(low, high) => ctx.apply(|tx| {
                 let span = editor.project.borrow().trim_ms as f64;
                 tx.write(
@@ -856,6 +905,9 @@ impl Editor {
             }
         }
         self.ui.bin.patch(tx, key.to_owned()).selected(true);
+        // The picked card stays in view (a phone's bin scrolls under the
+        // monitor).
+        tx.scroll_to_row(self.ui.bin_list, key.to_owned());
         let (name, duration, source) = {
             let p = self.project.borrow();
             let clip = &p.clips[key];
@@ -876,12 +928,14 @@ impl Editor {
                 self.ui.seq.patch(tx, previous).selected(false);
             }
         }
+        tx.write(self.ui.can_delete, key.is_some());
         let Some(key) = key else {
             tx.write(self.ui.trim_label, "no clip selected");
             self.redraw(tx);
             return;
         };
         self.ui.seq.patch(tx, key.clone()).selected(true);
+        tx.scroll_to_row(self.ui.seq_list, key.clone());
         let (duration, in_ms, out_ms) = {
             let p = self.project.borrow();
             let placed = p
@@ -914,10 +968,10 @@ impl Editor {
         self.redraw(tx);
     }
 
-    fn insert_clip(&mut self, tx: &mut kaya::Tx<'_>, clip: &str, at: usize) {
+    fn insert_clip(&mut self, tx: &mut kaya::Tx<'_>, clip: &str, at: usize) -> Option<String> {
         let duration = match self.project.borrow().clips.get(clip) {
             Some(c) if c.duration_ms > 0 => c.duration_ms,
-            _ => return,
+            _ => return None,
         };
         let key = self.project.borrow_mut().fresh_key("p");
         self.project.borrow_mut().seq.insert(
@@ -936,6 +990,7 @@ impl Editor {
         self.refresh_sequence(tx);
         self.program_seek(tx);
         self.save();
+        Some(key)
     }
 
     fn move_placed(&mut self, tx: &mut kaya::Tx<'_>, key: &str, t: f64) {
@@ -976,6 +1031,49 @@ impl Editor {
         } else if i > 0 {
             tx.move_after(&self.ui.seq, key.to_owned(), p.seq[i - 1].key.clone());
         }
+    }
+
+    fn zoom_to(&self, tx: &mut kaya::Tx<'_>, span: f64, move_slider: bool) {
+        let span = span.round().clamp(2.0, 20.0);
+        self.project.borrow_mut().span_s = span;
+        if move_slider {
+            tx.write(self.ui.zoom, span);
+        }
+        tx.write(self.ui.zoom_label, format!("{span} s"));
+        self.redraw(tx);
+        self.save();
+    }
+
+    /// The playhead to the next or the previous cut point (the sequence's
+    /// start, each clip's end).
+    fn jump_edit(&mut self, tx: &mut kaya::Tx<'_>, forward: bool) {
+        {
+            let mut p = self.project.borrow_mut();
+            let mut edges = vec![0u64];
+            edges.extend(p.starts().iter().zip(&p.seq).map(|(s, c)| s + c.len()));
+            let t = p.playhead;
+            p.playhead = if forward {
+                edges.into_iter().find(|e| *e > t).unwrap_or(t)
+            } else {
+                edges.into_iter().rev().find(|e| *e < t).unwrap_or(0)
+            };
+        }
+        self.playhead_moved(tx, true);
+        self.program_seek(tx);
+        self.save();
+    }
+
+    fn delete_selected(&mut self, tx: &mut kaya::Tx<'_>) {
+        let Some(key) = self.project.borrow_mut().selected_placed.take() else {
+            return;
+        };
+        self.project.borrow_mut().seq.retain(|s| s.key != key);
+        tx.remove(&self.ui.seq, key);
+        tx.write(self.ui.can_delete, false);
+        tx.write(self.ui.trim_label, "no clip selected");
+        self.refresh_sequence(tx);
+        self.program_seek(tx);
+        self.save();
     }
 
     fn trim(&mut self, tx: &mut kaya::Tx<'_>, low: u64, high: u64) {
@@ -1248,6 +1346,374 @@ impl Editor {
 
 const STAGE: kaya::Color = kaya::Color::rgb(0x16, 0x18, 0x1c);
 
+/// The signals and players the panels bind to.
+#[derive(Clone, Copy)]
+struct Parts {
+    playhead_frac: kaya::SignalId,
+    playhead_frames: kaya::SignalId,
+    trim_low: kaya::SignalId,
+    trim_high: kaya::SignalId,
+    playing: kaya::SignalId,
+    stopped: kaya::SignalId,
+    program_tc: kaya::SignalId,
+    program_name: kaya::SignalId,
+    zoom: kaya::SignalId,
+    zoom_label: kaya::SignalId,
+    trim_label: kaya::SignalId,
+    clip_name: kaya::SignalId,
+    status: kaya::SignalId,
+    clip_player: PlayerId,
+    program: PlayerId,
+}
+
+fn button(
+    tx: &mut kaya::Tx<'_>,
+    msgs: &kaya::Messages<Msg>,
+    title: &str,
+    symbol: Symbol,
+    id: &str,
+    msg: Msg,
+) -> kaya::WidgetId {
+    let b = tx.button(title).symbol(symbol).titled().a11y_id(id).id();
+    msgs.on_click(b, msg);
+    b
+}
+
+fn clip_stage(tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, k: Parts, grow: f64) {
+    tx.column(|tx| {
+        tx.column(|tx| {
+            tx.label(k.clip_name).a11y_id("clip_monitor_name");
+            tx.video(k.clip_player)
+                .grow(grow)
+                .a11y_label("Clip monitor")
+                .a11y_id("clip_monitor");
+        })
+        .grow(grow)
+        .fill(true)
+        .filled_color(STAGE)
+        .inset(12.0)
+        .a11y_id("clip_stage");
+        tx.row(|tx| {
+            button(tx, msgs, "Play", Symbol::Play, "clip_play", Msg::ClipPlay);
+            button(tx, msgs, "Append to Timeline", Symbol::Add, "append", Msg::Append);
+        });
+    })
+    .grow(grow)
+    .fill(true)
+    .a11y_id("clip_panel");
+}
+
+fn program_stage(tx: &mut kaya::Tx<'_>, k: Parts, grow: f64) -> kaya::WidgetId {
+    let mut video = None;
+    tx.column(|tx| {
+        tx.layers(|tx| {
+            video = Some(
+                tx.video(k.program)
+                    .a11y_label("Program monitor")
+                    .a11y_id("program_monitor")
+                    .id(),
+            );
+            tx.column(|tx| {
+                tx.caption(k.program_tc).a11y_id("program_tc");
+                tx.caption(k.program_name).max_lines(1).a11y_id("program_name");
+            })
+            .filled(Tint::Overlay)
+            .place(Place::TopLeading)
+            .a11y_id("program_overlay");
+        })
+        .inset(8.0)
+        .grow(1.0)
+        .a11y_id("program_stack");
+    })
+    .grow(grow)
+    .fill(true)
+    .filled_color(STAGE)
+    .inset(12.0)
+    .a11y_id("program_stage");
+    video.expect("the program monitor")
+}
+
+fn timecode_field(tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, k: Parts) {
+    let field = tx
+        .number_field_bound(k.playhead_frames)
+        .format(kaya::fmt::NumberFormat::Timecode(rate()))
+        .a11y_label("Playhead timecode")
+        .a11y_id("playhead_tc")
+        .id();
+    msgs.on_commit(field, Msg::PlayheadTyped);
+}
+
+fn transport(tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, k: Parts) {
+    let prev = tx.button("Previous Edit").symbol(Symbol::Previous).a11y_id("prev_edit").id();
+    msgs.on_click(prev, Msg::PrevEdit);
+    let play = tx
+        .button("Play")
+        .symbol(Symbol::Play)
+        .hidden(k.playing)
+        .a11y_id("program_play")
+        .id();
+    msgs.on_click(play, Msg::ProgramPlay);
+    let pause = tx
+        .button("Pause")
+        .symbol(Symbol::Pause)
+        .hidden(k.stopped)
+        .a11y_id("program_pause")
+        .id();
+    msgs.on_click(pause, Msg::ProgramPlay);
+    let next = tx.button("Next Edit").symbol(Symbol::Next).a11y_id("next_edit").id();
+    msgs.on_click(next, Msg::NextEdit);
+}
+
+fn zoom(tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, k: Parts) {
+    let caption = tx.signal("Zoom");
+    tx.caption(caption);
+    let z = tx
+        .slider_bound(2.0, 20.0, k.zoom)
+        .step(1.0)
+        .grow(1.0)
+        .max_width(180.0)
+        .a11y_label("Zoom")
+        .a11y_id("zoom")
+        .id();
+    msgs.on_value(z, Msg::Zoom);
+    tx.caption(k.zoom_label).max_lines(1).a11y_id("zoom_span");
+}
+
+/// The scrubber, until the timeline takes a pointer of its own
+/// (docs/video-editor-plan.md §9.7).
+fn scrubber(tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, k: Parts) {
+    let s = tx
+        .slider_bound(0.0, 1.0, k.playhead_frac)
+        .grow(1.0)
+        .a11y_label("Playhead")
+        .a11y_id("playhead")
+        .id();
+    msgs.on_value(s, Msg::Playhead);
+}
+
+/// One strip on a desktop; two rows on a phone, the scrubber beside the
+/// transport.
+fn tools(tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, k: Parts, desktop: bool) {
+    if desktop {
+        tx.row(|tx| {
+            tx.row(|tx| {
+                timecode_field(tx, msgs, k);
+                transport(tx, msgs, k);
+            })
+            .grow(1.0)
+            .a11y_id("transport");
+            tx.row(|tx| zoom(tx, msgs, k)).grow(0.25).a11y_id("zoom_tools");
+        })
+        .a11y_id("tools");
+    } else {
+        tx.column(|tx| {
+            tx.row(|tx| {
+                transport(tx, msgs, k);
+                scrubber(tx, msgs, k);
+            })
+            .a11y_id("transport");
+            tx.row(|tx| {
+                timecode_field(tx, msgs, k);
+                zoom(tx, msgs, k);
+            })
+            .a11y_id("zoom_tools");
+        })
+        .fill(true)
+        .a11y_id("tools");
+    }
+}
+
+fn timeline(
+    tx: &mut kaya::Tx<'_>,
+    msgs: &kaya::Messages<Msg>,
+    k: Parts,
+    project: &Rc<RefCell<Project>>,
+    desktop: bool,
+) -> kaya::WidgetId {
+    let draw_state = project.clone();
+    let id = tx
+        .canvas(if desktop { TIMELINE_DESKTOP } else { TIMELINE_PHONE })
+        .fill(true)
+        .grow(if desktop { 1.0 } else { 0.0 })
+        .a11y_id("timeline")
+        .a11y_label("Timeline")
+        .accepts(&[Accepts::Text])
+        .drop_target(&[Op::Copy, Op::Move])
+        .on_draw(msgs, move |d, size| {
+            draw_timeline(d, size, &draw_state.borrow())
+        })
+        .id();
+    if desktop {
+        tx.row(|tx| scrubber(tx, msgs, k)).a11y_id("scrub");
+    }
+    id
+}
+
+fn inspector(tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, k: Parts) {
+    tx.row(|tx| {
+        let caption = tx.signal("Trim");
+        tx.caption(caption);
+        let r = tx
+            .range_bound(0.0, 1.0, k.trim_low, k.trim_high)
+            .grow(1.0)
+            .a11y_label("Trim")
+            .a11y_id("trim")
+            .id();
+        msgs.on_range(r, Msg::Trim);
+        msgs.on_range_commit(r, Msg::TrimCommit);
+        tx.caption(k.trim_label).max_lines(1).a11y_id("trim_points");
+    })
+    .a11y_id("inspector");
+}
+
+/// The bin's cards, then (on a phone) the clip monitor inside the bin's
+/// group; a desktop's bin scrolls on its own.
+fn media(
+    tx: &mut kaya::Tx<'_>,
+    msgs: &kaya::Messages<Msg>,
+    k: Parts,
+    bin: &kaya::Collection<BinRow>,
+    desktop: bool,
+) -> (kaya::TemplateNodeId, kaya::WidgetId) {
+    let mut still = None;
+    let mut bin_list = None;
+    let mut cards = |tx: &mut kaya::Tx<'_>| {
+        tx.column(|tx| {
+            let rows = bin.rows(tx);
+            let list = rows.id();
+            for mut row in rows {
+                let (card, still_node) = row.row(|t| {
+                    let s = t.canvas(STILL, |_| {});
+                    t.column(|t| {
+                        let name = t.label(BinRow::name());
+                        t.a11y_id(name, "clip_name");
+                        let duration = t.caption(BinRow::duration());
+                        t.a11y_id(duration, "clip_duration");
+                    });
+                    s
+                });
+                row.a11y_id(card, "clip");
+                row.a11y_id(still_node, "still");
+                row.filled(card, Tint::Neutral);
+                row.selected(card, BinRow::selected());
+                row.on_activate(card, msgs, Msg::PickBin);
+                row.draggable(still_node)
+                    .text(BinRow::drag())
+                    .allow(Op::Copy)
+                    .declare();
+                still = Some(still_node);
+            }
+            tx.a11y_id(list, "bin_rows");
+            bin_list = Some(list);
+        })
+        .fill(true)
+        .a11y_id("bin");
+    };
+    let panel = tx.column(|tx| {
+        tx.row(|tx| {
+            let heading = tx.signal("Media");
+            tx.heading(heading).grow(1.0).a11y_id("media_heading");
+            button(tx, msgs, "Import…", Symbol::Add, "import", Msg::Import);
+        });
+        if desktop {
+            tx.scroll(|tx| cards(tx)).grow(1.0).a11y_id("bin_scroll");
+        } else {
+            cards(tx);
+            clip_stage(tx, msgs, k, 0.0);
+        }
+        tx.label(k.status).a11y_id("status");
+    })
+    .fill(true)
+    .a11y_id("media")
+    .id();
+    if desktop {
+        tx.grow(panel, 0.6);
+        tx.max_width(panel, 300.0);
+    }
+    (
+        still.expect("the bin's template declared its still"),
+        bin_list.expect("the bin's rows"),
+    )
+}
+
+/// The sequence: one two-line cell per placed clip, dragged by its still.
+fn sequence(
+    tx: &mut kaya::Tx<'_>,
+    msgs: &kaya::Messages<Msg>,
+    seq: &kaya::Collection<SeqRow>,
+) -> (kaya::TemplateNodeId, kaya::WidgetId) {
+    let mut placed_still = None;
+    let rows = seq.rows(tx);
+    let list = rows.id();
+    for mut row in rows {
+        let (item, handle) = row.row(|t| {
+            let handle = t.canvas(STILL, |_| {});
+            t.column(|t| {
+                let name = t.label(SeqRow::name());
+                t.max_lines(name, 1);
+                t.a11y_id(name, "placed_name");
+                t.row(|t| {
+                    let start = t.caption(SeqRow::start());
+                    t.max_lines(start, 1);
+                    t.a11y_id(start, "placed_start");
+                    let points = t.caption(SeqRow::points());
+                    t.max_lines(points, 1);
+                    t.a11y_id(points, "placed_points");
+                });
+            });
+            handle
+        });
+        // The still is the drag handle: an activatable row starts no
+        // drag on Android (docs/traps.md, Aurora Cut's drags).
+        row.a11y_id(handle, "placed_still");
+        placed_still = Some(handle);
+        row.a11y_id(item, "placed");
+        row.selected(item, SeqRow::selected());
+        row.on_activate(item, msgs, Msg::PickPlaced);
+        row.draggable(handle)
+            .text(SeqRow::drag())
+            .allow(Op::Move)
+            .declare();
+    }
+    tx.a11y_id(list, "sequence");
+    (placed_still.expect("the sequence's template declared its still"), list)
+}
+
+fn catalog(tx: &mut kaya::Tx<'_>, msgs: &kaya::Messages<Msg>, can_delete: kaya::SignalId) {
+    tx.window(kaya::DEFAULT_WINDOW).menu("File", |m| {
+        let import = m
+            .item("Import…")
+            .symbol(Symbol::Add)
+            .shortcut("primary+i")
+            .primary(true)
+            .id();
+        msgs.on_menu_item(import, Msg::Import);
+    })
+    .id();
+    tx.window(kaya::DEFAULT_WINDOW).menu("Edit", |m| {
+        let delete = m.item("Delete Clip").enabled(can_delete).id();
+        msgs.on_menu_item(delete, Msg::DeleteClip);
+    })
+    .id();
+    tx.window(kaya::DEFAULT_WINDOW).menu("Clip", |m| {
+        let append = m.item("Append to Timeline").id();
+        msgs.on_menu_item(append, Msg::Append);
+    })
+    .id();
+    tx.window(kaya::DEFAULT_WINDOW).menu("Playback", |m| {
+        let play = m.item("Play/Pause").id();
+        msgs.on_menu_item(play, Msg::ProgramPlay);
+    })
+    .id();
+    tx.window(kaya::DEFAULT_WINDOW).menu("View", |m| {
+        let zoom_in = m.item("Zoom In").shortcut("primary+equal").id();
+        msgs.on_menu_item(zoom_in, Msg::ZoomBy(-2.0));
+        let zoom_out = m.item("Zoom Out").shortcut("primary+minus").id();
+        msgs.on_menu_item(zoom_out, Msg::ZoomBy(2.0));
+    })
+    .id();
+}
+
 fn build(
     tx: &mut kaya::Tx<'_>,
     msgs: &kaya::Messages<Msg>,
@@ -1264,262 +1730,103 @@ fn build(
         (p.playhead, p.span_s)
     };
     let total = project.borrow().total().max(FRAME_MS);
-    let playhead_frac = tx.signal(playhead_at as f64 / total as f64);
-    let playhead_frames = tx.signal((playhead_at / FRAME_MS) as f64);
-    let trim_low = tx.signal(0.0);
-    let trim_high = tx.signal(1.0);
-    let playing = tx.signal(false);
-    let stopped = tx.signal(true);
-    let program_tc = tx.signal(tc(playhead_at));
-    let program_name = tx.signal("program: empty");
-    let zoom_label = tx.signal(format!("{span} s"));
-    let trim_label = tx.signal("no clip selected");
-    let clip_name = tx.signal("no clip");
-    let status = tx.signal("");
-    let clip_player = tx.player().muted(silent).id();
-    let probe = tx.player().muted(true).id();
+    let can_delete = tx.signal(false);
+    catalog(tx, msgs, can_delete);
     let program = [
         tx.player().muted(silent).id(),
         tx.player().muted(silent).id(),
     ];
+    let k = Parts {
+        playhead_frac: tx.signal(playhead_at as f64 / total as f64),
+        playhead_frames: tx.signal((playhead_at / FRAME_MS) as f64),
+        trim_low: tx.signal(0.0),
+        trim_high: tx.signal(1.0),
+        playing: tx.signal(false),
+        stopped: tx.signal(true),
+        program_tc: tx.signal(tc(playhead_at)),
+        program_name: tx.signal("program: empty"),
+        zoom: tx.signal(span),
+        zoom_label: tx.signal(format!("{span} s")),
+        trim_label: tx.signal("no clip selected"),
+        clip_name: tx.signal("no clip"),
+        status: tx.signal(""),
+        clip_player: tx.player().muted(silent).id(),
+        program: program[0],
+    };
+    let probe = tx.player().muted(true).id();
 
-    let mut still = None;
+    // A desktop keeps the editor's three bands; a phone keeps the program
+    // monitor, the tools and the timeline on screen and scrolls the rest
+    // under them (docs/video-editor-plan.md §9.2).
+    let desktop = kaya::capabilities().aux_windows;
+    let mut media_parts = None;
     let mut placed_still = None;
     let mut program_video = None;
-    let mut timeline = None;
-    let draw_state = project.clone();
-    let desktop = kaya::capabilities().aux_windows;
-    let grow = if desktop { 1.0 } else { 0.0 };
-    let body = |tx: &mut kaya::Tx<'_>| {
-        tx.row(|tx| {
-            tx.column(|tx| {
+    let mut timeline_id = None;
+    let root = tx
+        .column(|tx| {
+            if desktop {
                 tx.row(|tx| {
-                    let media = tx.signal("Media");
-                    tx.label(media).grow(1.0);
-                    let import = tx
-                        .button("Import…")
-                        .symbol(Symbol::Add)
-                        .titled()
-                        .a11y_id("import")
-                        .id();
-                    msgs.on_click(import, Msg::Import);
-                });
-                for mut row in bin.rows(tx) {
-                    let (card, still_node) = row.row(|t| {
-                        let s = t.canvas(STILL, |_| {});
-                        t.column(|t| {
-                            let name = t.label(BinRow::name());
-                            t.a11y_id(name, "clip_name");
-                            let duration = t.caption(BinRow::duration());
-                            t.a11y_id(duration, "clip_duration");
-                        });
-                        s
-                    });
-                    row.a11y_id(card, "clip");
-                    row.a11y_id(still_node, "still");
-                    row.filled(card, Tint::Neutral);
-                    row.selected(card, BinRow::selected());
-                    row.on_activate(card, msgs, Msg::PickBin);
-                    row.draggable(still_node)
-                        .text(BinRow::drag())
-                        .allow(Op::Copy)
-                        .declare();
-                    still = Some(still_node);
-                }
-                tx.label(status).a11y_id("status");
-            })
-            .grow(grow)
-            .a11y_id("media");
-            tx.column(|tx| {
-                tx.label(clip_name).a11y_id("clip_monitor_name");
-                tx.video(clip_player)
-                    .a11y_label("Clip monitor")
-                    .a11y_id("clip_monitor");
-                tx.row(|tx| {
-                    let play = tx
-                        .button("Play")
-                        .symbol(Symbol::Play)
-                        .titled()
-                        .a11y_id("clip_play")
-                        .id();
-                    msgs.on_click(play, Msg::ClipPlay);
-                    let append = tx
-                        .button("Append to Timeline")
-                        .symbol(Symbol::Add)
-                        .titled()
-                        .a11y_id("append")
-                        .id();
-                    msgs.on_click(append, Msg::Append);
-                });
-            })
-            .grow(grow)
-            .ground_gradient(STAGE)
-            .a11y_id("clip_stage");
-            tx.column(|tx| {
-                tx.layers(|tx| {
-                    program_video = Some(
-                        tx.video(program[0])
-                            .a11y_label("Program monitor")
-                            .a11y_id("program_monitor")
-                            .id(),
-                    );
-                    tx.row(|tx| {
-                        tx.caption(program_tc).a11y_id("program_tc");
-                    })
-                    .filled(Tint::Overlay)
-                    .place(Place::TopLeading)
-                    .a11y_id("program_overlay");
+                    media_parts = Some(media(tx, msgs, k, &bin, true));
+                    clip_stage(tx, msgs, k, 1.0);
+                    program_video = Some(program_stage(tx, k, 1.0));
                 })
-                .inset(8.0)
-                .fill(true)
-                .max_width(320.0)
-                .a11y_id("program_stack");
-                tx.label(program_name).a11y_id("program_name");
-                tx.row(|tx| {
-                    let play = tx
-                        .button("Play")
-                        .symbol(Symbol::Play)
-                        .titled()
-                        .hidden(playing)
-                        .a11y_id("program_play")
-                        .id();
-                    msgs.on_click(play, Msg::ProgramPlay);
-                    let pause = tx
-                        .button("Pause")
-                        .symbol(Symbol::Pause)
-                        .titled()
-                        .hidden(stopped)
-                        .a11y_id("program_pause")
-                        .id();
-                    msgs.on_click(pause, Msg::ProgramPlay);
-                });
-            })
-            .grow(grow)
-            .ground_gradient(STAGE)
-            .a11y_id("program_stage");
-        })
-        .axis(if desktop {
-            kaya::Axis::Horizontal
-        } else {
-            kaya::Axis::Vertical
-        })
-        .a11y_id("top");
-        {
-            timeline = Some(
-                tx.canvas(TIMELINE)
-                    .fill(true)
-                    .a11y_id("timeline")
-                    .a11y_label("Timeline")
-                    .accepts(&[Accepts::Text])
-                    .drop_target(&[Op::Copy, Op::Move])
-                    .on_draw(msgs, move |d, size| {
-                        draw_timeline(d, size, &draw_state.borrow())
+                .grow(1.0)
+                .a11y_id("top");
+                tools(tx, msgs, k, true);
+                timeline_id = Some(timeline(tx, msgs, k, project, true));
+                inspector(tx, msgs, k);
+                tx.scroll(|tx| {
+                    placed_still = Some(sequence(tx, msgs, &seq));
+                })
+                .grow(0.6)
+                .a11y_id("lower_scroll");
+            } else {
+                program_video = Some(program_stage(tx, k, 0.8));
+                tools(tx, msgs, k, false);
+                timeline_id = Some(timeline(tx, msgs, k, project, false));
+                tx.scroll(|tx| {
+                    tx.column(|tx| {
+                        inspector(tx, msgs, k);
+                        media_parts = Some(media(tx, msgs, k, &bin, false));
+                        placed_still = Some(sequence(tx, msgs, &seq));
                     })
-                    .id(),
-            );
-        }
-        tx.row(|tx| {
-            let field = tx
-                .number_field_bound(playhead_frames)
-                .format(kaya::fmt::NumberFormat::Timecode(rate()))
-                .a11y_label("Playhead timecode")
-                .a11y_id("playhead_tc")
-                .id();
-            msgs.on_commit(field, Msg::PlayheadTyped);
-            let s = tx
-                .slider_bound(0.0, 1.0, playhead_frac)
+                    .a11y_id("lower");
+                })
                 .grow(1.0)
-                .a11y_label("Playhead")
-                .a11y_id("playhead")
-                .id();
-            msgs.on_value(s, Msg::Playhead);
-        });
-        tx.row(|tx| {
-            let caption = tx.signal("Zoom");
-            tx.caption(caption);
-            let z = tx
-                .slider(2.0, 20.0, span)
-                .step(1.0)
-                .grow(1.0)
-                .a11y_label("Zoom")
-                .a11y_id("zoom")
-                .id();
-            msgs.on_value(z, Msg::Zoom);
-            tx.caption(zoom_label).a11y_id("zoom_span");
-        });
-        tx.row(|tx| {
-            let caption = tx.signal("Trim");
-            tx.caption(caption);
-            let r = tx
-                .range_bound(0.0, 1.0, trim_low, trim_high)
-                .grow(1.0)
-                .a11y_label("Trim")
-                .a11y_id("trim")
-                .id();
-            msgs.on_range(r, Msg::Trim);
-            msgs.on_range_commit(r, Msg::TrimCommit);
-            tx.caption(trim_label).a11y_id("trim_points");
-        });
-        let rows = seq.rows(tx);
-        let list = rows.id();
-        for mut row in rows {
-            let (item, handle) = row.row(|t| {
-                let handle = t.canvas(STILL, |_| {});
-                let name = t.label(SeqRow::name());
-                t.a11y_id(name, "placed_name");
-                let start = t.caption(SeqRow::start());
-                t.a11y_id(start, "placed_start");
-                let points = t.caption(SeqRow::points());
-                t.a11y_id(points, "placed_points");
-                handle
-            });
-            // The still is the drag handle: an activatable row starts no
-            // drag on Android (docs/traps.md, Aurora Cut's drags).
-            row.a11y_id(handle, "placed_still");
-            placed_still = Some(handle);
-            row.a11y_id(item, "placed");
-            row.selected(item, SeqRow::selected());
-            row.on_activate(item, msgs, Msg::PickPlaced);
-            row.draggable(handle)
-                .text(SeqRow::drag())
-                .allow(Op::Move)
-                .declare();
-        }
-        tx.a11y_id(list, "sequence");
-    };
-    // The phones' one screen scrolls; the desktops' window holds it all
-    // (docs/video-editor-plan.md §9.2).
-    let root = if desktop {
-        tx.column(body).a11y_id("editor").id()
-    } else {
-        tx.scroll(|tx| {
-            tx.column(body).a11y_id("editor");
+                .a11y_id("lower_scroll");
+            }
         })
-        .id()
-    };
+        .a11y_id("editor")
+        .id();
     tx.mount(root);
+    let (still, bin_list) = media_parts.expect("the bin");
     Ui {
         bin,
         seq,
-        still: still.expect("the bin's template declared its still"),
-        placed_still: placed_still.expect("the sequence's template declared its still"),
-        timeline: timeline.expect("the timeline canvas"),
-        playhead_at: playhead_frac,
-        playhead_frames,
-        program_tc,
-        program_name,
-        zoom_label,
-        trim_low,
-        trim_high,
-        trim_label,
-        clip_name,
-        status,
+        still,
+        bin_list,
+        placed_still: placed_still.expect("the sequence").0,
+        seq_list: placed_still.expect("the sequence").1,
+        timeline: timeline_id.expect("the timeline canvas"),
+        playhead_at: k.playhead_frac,
+        playhead_frames: k.playhead_frames,
+        program_tc: k.program_tc,
+        program_name: k.program_name,
+        zoom: k.zoom,
+        zoom_label: k.zoom_label,
+        trim_low: k.trim_low,
+        trim_high: k.trim_high,
+        trim_label: k.trim_label,
+        clip_name: k.clip_name,
+        status: k.status,
         program_video: program_video.expect("the program monitor"),
-        clip_player,
+        clip_player: k.clip_player,
         probe,
         program,
-        playing,
-        stopped,
+        playing: k.playing,
+        stopped: k.stopped,
+        can_delete,
     }
 }
 

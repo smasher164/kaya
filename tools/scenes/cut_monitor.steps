@@ -18,6 +18,15 @@ set_value slider@playhead 0.25
 expect label@program_name "program: Red at 00:00:01:00"
 expect label@program_tc "00:00:01:00"
 expect_video_ink video@program_monitor "C83C1E"
+# The program monitor stays on screen while what is under it scrolls.
+scroll_end scroll@lower_scroll
+expect_video_ink video@program_monitor "C83C1E"
+# The edit buttons jump the playhead to the cut points.
+click button@next_edit
+expect number_field@playhead_tc "00:00:02:00"
+click button@prev_edit
+expect number_field@playhead_tc "00:00:00:00"
+expect label@program_name "program: Red at 00:00:00:00"
 click button@program_play
 expect label@program_name "program: ended after Bands"
 expect number_field@playhead_tc "00:00:04:00"

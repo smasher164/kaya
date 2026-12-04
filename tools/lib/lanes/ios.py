@@ -486,10 +486,9 @@ MODS = {
     ("swift", "timecode"): {"cut": "nudge", "keep": "expect_value"},
     ("go", "timecode"): {"cut": "nudge", "keep": "expect_value"},
     ("rust-swiftui", "timecode"): {"cut": "nudge", "keep": "expect_value"},
-    # The clip monitor fills its stage column here, so the ground `"none"`
-    # reads beside it is the page's, not the stage's (docs/media-plan.md §3).
-    ("rust-swiftui", "cut_bin"): {"drop": ("expect_video_ink", 'video@clip_monitor "none"'),
-                                  "keep": "expect_video_box"},
+    # The keyboard takes half the phone's window while the timecode is
+    # typed, and the fixed program stage gives up its height under it.
+    ("rust-swiftui", "cut_timeline"): {"drop": ("expect_no_clipping", ""), "keep": "expect"},
     ("swift", "numberfield"): NUMBER_FIELD_CUT,
     ("swift", "numberfieldde"): NUMBER_FIELD_CUT,
     ("go", "numberfield"): NUMBER_FIELD_CUT,
