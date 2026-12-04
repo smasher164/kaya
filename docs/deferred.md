@@ -32,7 +32,7 @@ the window ground), which first ran once the warm-up's DisplaySwitch was
 called directly instead of through Start-Process (docs/traps.md, the UTM
 entry).
 
-## GAP — iOS editor-go rides the leg's 120s launch wall (docs/traps.md, iOS editor-go rides the leg's 120s launch wall; 2026-12-04)
+## ~~GAP — iOS editor-go rides the leg's 120s launch wall (docs/traps.md, iOS editor-go rides the leg's 120s launch wall; 2026-12-04)~~ RESOLVED 2026-12-04: the scene is split in two legs on every lane, editor.steps and editortabs.steps (one picker commit each on the phones), the wall kept at 120s; iOS reads 53s and 37s filtered. The 44s wait was the simulator's LocalStorage provider indexing under the full lane's load, not the driver (docs/traps.md, the same entry)
 
 KEY: editor-go, launch wall, timeout 120, LEG_LAUNCH_WALL_S, LocalStorage file provider, not settled.
 The final matrix at 86796ba4 was green but for iOS editor-go, ended by

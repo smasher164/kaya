@@ -265,7 +265,7 @@ def depth_scenes():
 # A guest that exists in Go and only Go BY DESIGN (docs/editor-plan.md
 # — an editor in Rust would be kaya testing itself). Joins the
 # taskkill sweep and nothing per-language.
-GO_ONLY_SCENES = ["editor", "editorrestore", "chat", "chatrestore", "chatcall"]
+GO_ONLY_SCENES = ["editor", "editortabs", "editorrestore", "chat", "chatrestore", "chatcall"]
 # Python BY DESIGN: the portfolio (docs/portfolio-plan.md) and the
 # variable-height scene (docs/virtualization-plan.md §5). They join
 # the .py ship and stamp, and no exe family.
@@ -962,6 +962,9 @@ ORDER = [
     # design — an editor in Rust would be kaya testing itself).
     [
      "editor_go",
+    ],
+    [
+     "editortabs_go",
     ],
     # The editor across a relaunch (docs/restoration-plan.md SR17): editor's
     # serial reasons.

@@ -22498,8 +22498,22 @@ not a fault of the steps it was killed in. The bundle said none of this, so
 run-sim now prints "<leg> reached the leg's 120s launch wall: `timeout` ended
 the app Ns after its launch, with no verdict; its last step was ..." on
 `timeout`'s exit 124 (made to print with the wall cut to 12s and to 2s).
-Whether the fix is a longer wall for legs with provider steps, a shorter
-editor scene, or a provider that settles, is open (docs/deferred.md).
+THE SPLIT (the coordinator's ruling, 2026-12-04; the wall stays 120s): the
+scene is two legs on every lane, editor.steps (open, edit, find, format,
+View, Font…, one `choose`) and editortabs.steps (Save As, a second tab, the
+unsaved-work guard, the window's close, the rich document; the phones cut it
+at the close, so one `savepress`). Quiet, filtered: iOS 53s and 37s against
+56s whole, so each has room for one full 41s provider wait under load.
+THE 44s IS THE SIMULATOR'S PROVIDER, NOT THE DRIVER: the wait is run-sim's
+provider_quiet (ours, bounded at 40s, then the verb goes ahead), but what it
+waited on was LocalStorage reading `indexing yes, needs-indexing yes` with
+no purge in flight for all 41s, its error count moving by one (656 to 657);
+a Spotlight purge ran 08:46:15.3-08:46:17.0, right after the Save As wrote
+`draft`, and another at 08:47:04.8, after the pick. The same wait read idle
+in 3.3-4.2s on five filtered runs that day and stalled only under full
+lanes (24s, and 41s twice: wall-survey1's `savepress` and this `choose`),
+the load premise of "the iOS save press" above. Both verbs that went ahead
+unsettled succeeded, so the 40s bound costs time, not a red.
 
 ## A click on a row the step before it creates (measured 2026-12-04)
 

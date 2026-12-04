@@ -2882,6 +2882,8 @@ for proto in x11 wayland; do
     # Through a11y-leg.sh: almost every read it makes is an AT-SPI read.
     run "$proto" editor-go env KAYA_SELFTEST=editor \
         tools/linux/a11y-leg.sh /tmp/go-guests/kaya-go
+    run "$proto" editortabs-go env KAYA_SELFTEST=editortabs \
+        tools/linux/a11y-leg.sh /tmp/go-guests/kaya-go
     # The editor across a relaunch (docs/restoration-plan.md SR17), through
     # persist-leg's resume door as the restore scenes are.
     export RELAUNCH_DOOR_EDITORRESTORE=resume

@@ -1,7 +1,8 @@
 # The text editor — the design pass
 
 Status: SHIPPED 2026-08-10 (`47bd2ab`) — `guests/go/editor/editor.go`
-and `tools/scenes/editor.steps`, with legs on all five lanes. E1-E5
+and `tools/scenes/editor.steps` (with `editortabs.steps`, its files and
+tabs, split 2026-12-04 for iOS's launch wall), with legs on all five lanes. E1-E5
 below shipped as written; the toolbar the editor asked for came later
 (docs/chrome-plan.md, `e6eca3f`).
 

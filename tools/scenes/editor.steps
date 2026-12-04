@@ -1,5 +1,8 @@
 # THE TEXT EDITOR (docs/editor-plan.md E5) — an APP rather than a
 # conformance scene, so the assertions are the ones a person would make.
+# Its files, its tabs' guard and its rich document are editortabs.steps:
+# one leg each, so each has room under iOS's 120s launch wall
+# (docs/traps.md, iOS editor-go rides the leg's 120s launch wall).
 # One tab per document (docs/doctabs-plan.md §5). Each declares `dirty` as
 # `text != saved`, which makes an `expect_document_dirty ... false` after an
 # undo a claim that the restored buffer is BYTE-IDENTICAL to disk, read off
@@ -67,42 +70,19 @@ expect_safe label@status-1
 expect_document_dirty "untitled" true
 expect_menu "Edit>Undo" enabled
 
-# ---- save as ------------------------------------------------------
-# The app's files live at <temp>/kaya-editor-<pid>/, named by BASENAME
-# and with NO EXTENSION (save.steps' rule: a hidden extension makes
-# `expect_save_dialog` read the stem on one machine and the whole name
-# on another). ARM THE DIRECTORY FIRST: a panel honors its initial
-# location only AT presentation, and otherwise restores where it was.
-file_dialog_goto $TMP/kaya-editor-$PID
-menu_activate "File>Save As…"
-expect_save_dialog kaya-editor-$PID untitled
-file_dialog_name draft
-expect_save_dialog kaya-editor-$PID draft
-file_save
-# THE DESTINATION DID NOT EXIST, and the byte count is READ BACK OFF THE
-# DISK rather than the length the app handed over — a write that returns
-# success and lands nowhere is exactly the failure "save" has.
-expect label#0 "saved, 15 bytes"
-# THE MARK COMES DOWN FIRST, AND EVERY expect_title STANDS BEHIND A CLEAN
-# READ: the WinUI arm composes its unsaved asterisk into the RENDERED
-# caption, which is what expect_title reads there, so a title read inside a
-# dirty stretch cannot hold on five lanes at once.
-expect_document_dirty "draft" false
-# The destination moved, so the TAB'S TITLE moved with it, and the window's.
-expect_title "draft"
-
 # ---- open a file, into a tab of its own --------------------------
 #
 # THE DECOY IS LOAD-BEARING: with ONE file in the directory a dialog
 # completes with it when nothing is selected, so `file_choose` would
 # pass on a backend that never selected anything. "decoy" sorts first.
-# "draft" is saved, so the file takes a NEW tab rather than replacing it.
+# The untitled tab has been typed in, so the file takes a NEW tab rather
+# than replacing it (a pristine one it would take over).
 file_dialog_goto $TMP/kaya-editor-$PID
 menu_activate "File>Open…"
-expect_file_dialog kaya-editor-$PID decoy draft essay notes
+expect_file_dialog kaya-editor-$PID decoy essay notes
 file_choose notes
 expect label@status-2 "opened, 1294 bytes"
-expect_documents "draft|notes"
+expect_documents "untitled|notes"
 expect_document "notes"
 expect_document_dirty "notes" false
 # Also the assertion that the DECOY was not opened: a backend that
@@ -118,8 +98,8 @@ expect_title "notes"
 expect_focused textarea@buffer-2
 type "z"
 expect_document_dirty "notes" true
-# AND ONLY ITS OWN: the other tab's mark did not move.
-expect_document_dirty "draft" false
+# The other tab keeps its own mark.
+expect_document_dirty "untitled" true
 # ONE UNDO PUTS THE DOCUMENT BACK BYTE FOR BYTE, with no undo stack or
 # handler in the app: Edit>Undo is a ROLE routed to whatever is focused,
 # and the clean mark is the whole-document comparison.
@@ -354,144 +334,3 @@ expect_font_dialog code_only
 expect_font_dialog selected
 pick_font cancel
 expect_font_dialog closed
-
-# ---- the unsaved-work guard, from two doors ------------------------
-#
-# Nothing in kaya says "ask before you discard": the app composes it from
-# the alert machinery and the tab's own veto, armed while it is dirty.
-# File>New no longer asks, since nothing is discarded: it opens a tab.
-# Close Tab asks, and the answer that refuses keeps the tab whole.
-menu_activate "File>Close Tab"
-expect_alert "unsaved changes"
-alert_choose cancel
-expect textarea@buffer-2 "scratch"
-expect_document_dirty "notes" true
-# AND THE DIALOG IS GONE BEFORE ANYTHING ASKS FOR ANOTHER: a CANCEL's
-# continuation does nothing, so every other assertion here was already
-# true and only the dialog count can be the wait (docs/traps.md, measured
-# on the iOS lane 2026-08-10; check-steps' alert_wait_lint holds it).
-expect_alerts 0
-expect_documents "draft|notes"
-
-# ---- switch tabs: each keeps its own buffer and mark ---------------
-#
-# The menus, the mark and the title follow the tab in front; the tab left
-# behind keeps its text and its mark.
-select_document "draft"
-expect_document "draft"
-expect_document_dirty "draft" false
-expect_document_dirty "notes" true
-expect textarea#0 "alpha 1 beta 22"
-expect_title "draft"
-select_document "notes"
-expect_document "notes"
-
-# ---- and the answer that AGREES ------------------------------------
-#
-# The Discard arm closes the tab, and the one beside it comes to the front.
-menu_activate "File>Close Tab"
-expect_alert "unsaved changes"
-alert_choose 0
-expect_alerts 0
-expect_documents "draft"
-expect_document "draft"
-expect_title "draft"
-
-menu_activate "File>New"
-expect label@status-3 "new file"
-
-# DIRTY AGAIN FOR THE SECOND DOOR, and this keystroke is load-bearing: a
-# CLEAN document does not ask, so the close would run through the guard
-# and end the app. A TAP ON THE NEW BUFFER FIRST, as a person makes: on a
-# phone the list the reads above opened took the keyboard down with it.
-click textarea@buffer-3
-expect_focused textarea@buffer-3
-type "q"
-expect_documents "draft|untitled"
-expect_document "untitled"
-expect_document_dirty "untitled" true
-
-# THE WINDOW'S CLOSE asks about each unsaved tab in turn; Keep Editing
-# keeps every one.
-close_window window#0
-expect_alert "unsaved changes"
-alert_choose cancel
-expect_windows 1
-expect_documents "draft|untitled"
-expect_document_dirty "untitled" true
-
-# ---- a rich document (docs/rich-document-plan.md §8) ----------------
-#
-# View>Writing Mode is the preference that new documents are rich (RD11).
-# A shopping list made a list by the Format menu, an item indented by Tab,
-# numbered by its chord, a word in a preset colour, Return at the last
-# item's end and Return in the empty item (the list ends), saved as a .kdoc
-# and read back byte for byte. After the window's close, so the phones' cut
-# leaves it out (the second picker's budget, above).
-menu_activate "View>Writing Mode"
-expect_menu "View>Writing Mode" checked
-menu_activate "File>New"
-expect label@status-4 "new file"
-click textarea@buffer-4
-expect_focused textarea@buffer-4
-expect_menu "Format>Bold" enabled
-expect_face textarea@buffer-4 proportional
-type "milk"
-press return
-type "eggs"
-press return
-type "bread"
-select_text textarea@buffer-4 0:15
-menu_activate "Format>List>Bulleted"
-expect_runs textarea@buffer-4 "0:15 list=bullet"
-expect_markers textarea@buffer-4 "0:0 •|5:0 •|10:0 •"
-expect_menu "Format>List>Bulleted" checked
-select_text textarea@buffer-4 5:5
-press tab
-expect_markers textarea@buffer-4 "0:0 •|5:1 ◦|10:0 •"
-select_text textarea@buffer-4 0:15
-shortcut "primary+shift+7"
-expect_markers textarea@buffer-4 "0:0 1.|5:1 a.|10:0 2."
-select_text textarea@buffer-4 0:4
-menu_activate "Format>Text Colour>Red"
-expect_runs textarea@buffer-4 "0:4 color=#DD1F24|0:15 list=numbered|5:9 indent=1"
-select_text textarea@buffer-4 15:15
-press return
-expect_markers textarea@buffer-4 "0:0 1.|5:1 a.|10:0 2.|16:0 3."
-press return
-expect_markers textarea@buffer-4 "0:0 1.|5:1 a.|10:0 2."
-type "done"
-expect textarea@buffer-4 "milk\neggs\nbread\ndone"
-expect_runs textarea@buffer-4 "0:4 color=#DD1F24|0:15 list=numbered|5:9 indent=1"
-file_dialog_goto $TMP/kaya-editor-$PID
-menu_activate "File>Save As…"
-file_dialog_name list
-file_save
-expect label@status-4 "saved, 285 bytes"
-menu_activate "File>Close Tab"
-expect_documents "draft|untitled"
-file_dialog_goto $TMP/kaya-editor-$PID
-menu_activate "File>Open…"
-expect_file_dialog kaya-editor-$PID decoy draft essay list notes
-file_choose list
-expect_document "list"
-expect textarea@buffer-5 "milk\neggs\nbread\ndone"
-expect_runs textarea@buffer-5 "0:4 color=#DD1F24|0:15 list=numbered|5:9 indent=1"
-expect_markers textarea@buffer-5 "0:0 1.|5:1 a.|10:0 2."
-menu_activate "File>Close Tab"
-# The essay is a .kdoc the app wrote at launch; it opens rich.
-file_dialog_goto $TMP/kaya-editor-$PID
-menu_activate "File>Open…"
-file_choose essay
-expect_document "essay"
-expect_runs textarea@buffer-6 "0:16 block=heading1|33:40 italic|67:80 block=heading2|81:173 list=bullet|114:144 indent=1|125:129 color=#016FEF|174:183 block=heading2|184:222 list=numbered|223:243 checked|223:243 color=#0D8501|223:256 list=check|257:298 block=quote"
-expect_markers textarea@buffer-6 "81:0 •|114:1 ◦|145:0 •|184:0 1.|199:0 2.|223:0 [x]|244:0 [ ]"
-menu_activate "File>Close Tab"
-menu_activate "View>Writing Mode"
-expect_menu "View>Writing Mode" unchecked
-expect_documents "draft|untitled"
-expect_document "untitled"
-
-# One REAL-TREE read at the end: everything above reads kaya's own model
-# and would pass for an arm that drew nothing.
-expect_ax label@status-3 "label/new file"

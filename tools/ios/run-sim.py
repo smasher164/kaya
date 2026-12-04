@@ -3751,6 +3751,8 @@ if SUITE in ("go", "all"):
                                  BUNDLES / "go-bin"))
     queue_scene_leg("go", "editor", "editor-go", app, "dev.kaya.editorgo",
                     "editor", "editor")
+    queue_scene_leg("go", "editortabs", "editortabs-go", app, "dev.kaya.editorgo",
+                    "editortabs", "editortabs")
     # The Format menu on the bar above the keyboard (docs/phone-format-plan.md §4).
     queue_scene_leg("go", "editorkeyboard", "editorkeyboard-go", app, "dev.kaya.editorgo",
                     "editorkeyboard", "editorkeyboard")

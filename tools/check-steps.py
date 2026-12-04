@@ -1909,18 +1909,18 @@ if alert_wait_lint('expect_alert "x"\nalert_choose 0\n'
 if alert_wait_lint('expect_alert "x"\nalert_choose cancel\n'
                    'expect_alert "y"\n', "-"):
     selftest_fail("two DIFFERENT alert titles were refused")
-# AND ON THE REAL FILE THAT PROVOKED IT: delete editor.steps' first
+# AND ON THE REAL FILE THAT PROVOKED IT: delete editortabs.steps' first
 # `expect_alerts 0` and the lint must catch what the iOS lane caught.
-patched, applied = sub_first(r"^expect_alerts 0\n", "", editor_text,
-                             flags=re.M)
+patched, applied = sub_first(r"^expect_alerts 0\n", "",
+                             read_rel("tools/scenes/editortabs.steps"), flags=re.M)
 if applied != 1:
     print(f"check-steps: SELF-TEST FAIL (the alert-wait perturbation "
-          f"applied {applied} times, wanted 1 — editor.steps no longer "
+          f"applied {applied} times, wanted 1 — editortabs.steps no longer "
           f"spells the wait and this negative test is now vacuous)",
           file=sys.stderr)
     raise SystemExit(1)
 if not alert_wait_lint(patched, "-"):
-    selftest_fail("editor.steps with its alert wait deleted passed the "
+    selftest_fail("editortabs.steps with its alert wait deleted passed the "
                   "real file")
 
 for p in STEPS:

@@ -282,7 +282,7 @@ LEGS = {
         "toolbar-go", "identity-go", "listdetail-go",
         "commands-go", "clipboard-go", "background-go",
         "undo-go", "filedialog-go", "save-go",
-        "dirty-go", "ranges-go", "editor-go", "chat-go", "chatcall-go",
+        "dirty-go", "ranges-go", "editor-go", "editortabs-go", "chat-go", "chatcall-go",
         # The chat app with the keyboard up, upright and pinned to landscape
         # (docs/safe-area-plan.md A5, A17).
         "chatkeyboard-go", "chatkeyboardland-go",
@@ -495,7 +495,7 @@ MODS = {
               "append": "click button#0;expect_sheets 1;"
                         "expect_sheet_detent medium;dismiss_sheet;"
                         "expect_sheets 0;"},
-    "editor": {"cut": ("close_window", "expect_document_dirty", "")},
+    "editortabs": {"cut": ("close_window", "expect_document_dirty", "")},
     # The scrubber sits in the full player's sheet and the library in its
     # own section, so the position and the library row are the desktops'.
     "music_restore": {"drop": ((("set_value slider@progress", "expect label@elapsed"),
@@ -624,7 +624,7 @@ MODS = {
 # verbs: the scenes that leave the app for DocumentsUI or read what an
 # assistive service is handed (the accessibility service), and the one
 # that opens a composing region (the helper IME).
-A11Y_SCENES = ["chat", "filedialog", "save", "saferestore", "editor", "editorrestore", "media_picked", "toast", "references", "cut_bin", "cut_restore"]
+A11Y_SCENES = ["chat", "filedialog", "save", "saferestore", "editor", "editortabs", "editorrestore", "media_picked", "toast", "references", "cut_bin", "cut_restore"]
 IME_SCENES = ["ranges", "richtext"]
 
 # A scene is wired on this lane IF AND ONLY IF a suite lists it, or it

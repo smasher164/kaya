@@ -410,9 +410,8 @@ MODS = {
     ("go", "doctabs"): {
         "cut": "expect_ax", "keep": "expect_document_dirty expect_alert",
         "extra": 'close_document "a"; close_document "untitled 1"; expect_documents ""'},
-    # The editor opens both pickers and ends past a chrome close
-    # (docs/editor-plan.md).
-    ("go", "editor"): {"cut": "close_window", "keep": "expect_document_dirty"},
+    # The editor's files and tabs end past a chrome close (docs/editor-plan.md).
+    ("go", "editortabs"): {"cut": "close_window", "keep": "expect_document_dirty"},
     # A phone's list sits under the pushed thread.
     ("go", "chat"): {"drop": (("expect_selected", "row@convo[maya]"),
                               ("expect_selected", "row@convo[sam]")),
@@ -629,6 +628,7 @@ def suite_legs(suite):
         for scene in GO_SCENES:
             out.append("go" if scene == "milestone2" else f"{scene}-go")
         out.append("editor-go")
+        out.append("editortabs-go")
         out.append("editorkeyboard-go")
         out.append("editorrestore-go")
         out.append("chat-go")
@@ -663,6 +663,7 @@ def wired_scenes():
     out.update(PYTHON_SCENES)
     out.update(RUST_SCENES)
     out.add("editor")
+    out.add("editortabs")
     out.add("editorkeyboard")
     out.add("editorrestore")
     out.add("chat")

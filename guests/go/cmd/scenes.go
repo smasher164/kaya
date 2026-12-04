@@ -121,6 +121,7 @@ var scenes = map[string]func() *kaya.App{
 	"doctabs":          doctabs.App,
 	"dnd":              dnd.App,
 	"editor":           editor.App,
+	"editortabs":       editor.App,
 	"entry":            entry.App,
 	"expander":         expander.App,
 	"safearea":         safearea.App,
