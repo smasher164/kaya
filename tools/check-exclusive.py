@@ -900,9 +900,13 @@ def census(texts, lanes=None, tools=None):
     if "lane.screens_refusal(out)" not in py_function(texts["tools/deploy-win.py"], "desk_warm"):
         out.append("tools/deploy-win.py: desk_warm never asks lane.screens_refusal(out), so the "
                    "lane runs its legs on whatever screens the interactive session has")
-    if "Start-Process DisplaySwitch.exe -ArgumentList '/internal'" not in texts[DESK_WARM]:
+    if "& DisplaySwitch.exe /internal" not in texts[DESK_WARM]:
         out.append(f"{DESK_WARM}: the warm-up no longer switches off an extra display, so a "
                    f"boot's phantom 800x600 screen refuses the lane until someone runs it by hand")
+    if re.search(r"Start-Process\s+DisplaySwitch", texts[DESK_WARM]):
+        out.append(f"{DESK_WARM}: the warm-up starts DisplaySwitch.exe through Start-Process, "
+                   f"which exits 0 and leaves the second display up (docs/traps.md, the UTM "
+                   f"entry); call it with `& DisplaySwitch.exe /internal`")
     if "lane.displayswitch(out)" not in py_function(texts["tools/deploy-win.py"], "desk_warm"):
         out.append("tools/deploy-win.py: desk_warm never prints what the warm-up's "
                    "DisplaySwitch did")
@@ -1297,10 +1301,15 @@ watched("a windows lane admitting the phantom second display", REAL,
 
 # 23b. THE WARM-UP STOPS SWITCHING OFF THE EXTRA DISPLAY.
 _no_switch = gate.doctor("desk-warm's DisplaySwitch cut", REAL[DESK_WARM],
-                         r"Start-Process DisplaySwitch\.exe -ArgumentList '/internal'",
+                         r"& DisplaySwitch\.exe /internal",
                          "Write-Output skipped")
 watched("a windows warm-up that leaves the phantom display up",
         {**REAL, DESK_WARM: _no_switch}, "no longer switches off an extra display")
+_shell_switch = gate.doctor("desk-warm's DisplaySwitch through Start-Process", REAL[DESK_WARM],
+                            r"& DisplaySwitch\.exe /internal",
+                            "Start-Process DisplaySwitch.exe -ArgumentList '/internal'")
+watched("a windows warm-up whose switch switches nothing",
+        {**REAL, DESK_WARM: _shell_switch}, "exits 0 and leaves the second display up")
 _no_print = gate.doctor("desk_warm's DisplaySwitch line cut", REAL["tools/deploy-win.py"],
                         r"switched = lane\.displayswitch\(out\)", "switched = None")
 watched("a windows warm-up that switches displays silently",
@@ -1447,7 +1456,7 @@ check_catalogue_server_routes(gate)
 from shade_hand_routes import run as check_shade_hand_routes  # noqa: E402
 check_shade_hand_routes(gate)
 
-gate.negatives_ran(100)
+gate.negatives_ran(101)
 
 gate.counted("linux QUIET legs", sorted(MODS["linux"].quiet_legs(REAL[LINUX])), floor=8)
 gate.counted("windows legs whose scene posts a notification",

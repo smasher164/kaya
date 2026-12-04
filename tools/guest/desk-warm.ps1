@@ -61,7 +61,8 @@ function Read-Screens {
 $screens = Read-Screens
 if ($screens.Count -gt 1) {
     Say 'displayswitch.before' ($screens -join '; ')
-    Start-Process DisplaySwitch.exe -ArgumentList '/internal'
+    # Never Start-Process: it switches nothing (docs/traps.md, the UTM entry).
+    & DisplaySwitch.exe /internal
     for ($i = 0; $i -lt 20 -and $screens.Count -gt 1; $i++) {
         Start-Sleep -Milliseconds 500
         $screens = Read-Screens

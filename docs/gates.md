@@ -847,7 +847,10 @@ LEGS DO NOT ASSUME since 2026-10-03 (docs/traps.md, the UTM entry): the
 desktop warm-up reads `Screen.AllScreens` in the interactive session and
 deploy-win's desk_warm refuses unless lane.screens_refusal finds exactly
 one 1280x800 screen, naming what it read and `DisplaySwitch.exe
-/internal`; run here against four readings. AND THE MEDIA SERVER'S ONE
+/internal`; run here against four readings. The warm-up calls that switch
+directly, never through `Start-Process`, which exits 0 and leaves the second
+display up (measured 2026-12-04; a Start-Process spelling is refused and
+watched). AND THE MEDIA SERVER'S ONE
 PREDICATE SINCE 2026-10-13 (tools/lib/netimage_server_routes.py): every
 lane starts the server through `media_server.serves(scene)`, never its own
 `startswith("media_")`, so the netimage_http legs get the server the media
