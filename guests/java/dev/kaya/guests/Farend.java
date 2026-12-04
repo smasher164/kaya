@@ -154,7 +154,7 @@ public final class Farend {
                         call[0] = null;
                         t.write(route, "voice none");
                     });
-                });
+                }).wrap(true);
                 view[0] = tx.surface().a11yLabel("Peer"); // surface#0
                 tx.column(narrow -> {
                     tx.surface().grow(1.0).a11yId("narrow").a11yLabel("Narrow"); // surface#1

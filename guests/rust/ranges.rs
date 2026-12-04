@@ -83,7 +83,8 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                     msgs.on_click(focus, Msg::FocusEditor);
                     let select = tx.button("select first").id();
                     msgs.on_click(select, Msg::SelectFirst);
-                });
+                })
+                .wrap(true);
                 editor
             })
             .into_parts();

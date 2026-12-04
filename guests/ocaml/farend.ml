@@ -91,7 +91,7 @@ let () =
           column
             [
               label ~bind:route; (* label#0 *)
-              row
+              row ~wrap:true
                 [
                   button ~text:"Connect" ~on_click:(fun () ->
                       if Option.is_none !call then begin

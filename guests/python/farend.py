@@ -118,7 +118,8 @@ with app.window("far end", width=520.0, height=640.0):
     line = kaya.signal("voice none")
     with kaya.column():
         kaya.label(bind=line)                              # label#0
-        with kaya.row():
+        with kaya.row() as bar:
+            bar.wrap(True)
             kaya.button("Connect", on_click=connect)       # button#0
             kaya.button("Change", on_click=change)         # button#1
             kaya.button("Quiet", on_click=quiet)           # button#2

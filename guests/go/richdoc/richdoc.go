@@ -135,7 +135,7 @@ func App() *kaya.App {
 					tx.Write(kdoc, fmt.Sprintf("opened read_only %s, extra %s", readOnly, strings.ReplaceAll(file.Document.Extra, `"`, "'")))
 					tx.Write(runs, spell(file.Document.Runs))
 				})
-			})
+			}).Wrap(true)
 			tx.Row(func() {
 				tx.Button("highlight", func(tx *kaya.Tx) { // button#6
 					tx.Highlight(editor, kaya.HighlightYellow)

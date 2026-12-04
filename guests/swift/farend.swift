@@ -74,6 +74,7 @@ KayaApp.run { app in
         let root = tx.column { root in
             tx.label(bind: route)  // label#0
             let buttons = tx.row { buttons in
+                tx.setWrap(buttons, true)
                 tx.button("Connect") { tx in  // button#0
                     if call != nil { return }
                     let v = tx.voice { tx, r, _ in

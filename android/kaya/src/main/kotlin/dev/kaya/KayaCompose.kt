@@ -25318,10 +25318,16 @@ internal fun kayaBleed(node: KayaNode, slot: androidx.compose.ui.geometry.Size? 
 
 /** THE OVERFLOW WALL (docs/traps.md, content wider than its viewport). */
 fun kayaOverflowWall(windowWidth: Float): String? {
-    fun live(c: androidx.compose.ui.layout.LayoutCoordinates?): androidx.compose.ui.geometry.Rect? =
-        if (c == null || !c.isAttached) null
-        else androidx.compose.ui.geometry.Rect(c.positionInWindow(),
-            androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat()))
+    // The corners through localToWindow: a vertical slider is laid out turned in a layer
+    // (docs/traps.md, content wider than its viewport).
+    fun live(c: androidx.compose.ui.layout.LayoutCoordinates?): androidx.compose.ui.geometry.Rect? {
+        if (c == null || !c.isAttached) return null
+        val w = c.size.width.toFloat()
+        val h = c.size.height.toFloat()
+        val corners = listOf(Offset(0f, 0f), Offset(w, 0f), Offset(0f, h), Offset(w, h)).map { c.localToWindow(it) }
+        return androidx.compose.ui.geometry.Rect(corners.minOf { it.x }, corners.minOf { it.y },
+            corners.maxOf { it.x }, corners.maxOf { it.y })
+    }
     fun name(n: KayaNode) = if (n.a11yId.isEmpty()) "node ${n.id} (kind ${n.kind})" else n.a11yId
     val sidewaysHeld = HashSet<Long>()
     for (node in KayaSceneModel.nodes.values.sortedBy { it.id }) {

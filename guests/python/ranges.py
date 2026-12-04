@@ -106,7 +106,8 @@ with app.window(title="ranges"):
         editor = kaya.textarea(on_change=on_edit)          # textarea#0
         editor.a11y_id("doc").a11y_label("Document").set_text(DOC)
         kaya.label(bind=status)                            # label#0
-        with kaya.row():
+        with kaya.row() as bar:
+            bar.wrap(True)
             kaya.button("find", on_click=on_find)                  # button#0
             kaya.button("reveal last", on_click=on_reveal_last)    # button#1
             kaya.button("focus editor", on_click=on_focus_editor)  # button#2

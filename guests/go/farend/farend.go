@@ -152,7 +152,7 @@ func App() *kaya.App {
 					voice = kaya.Voice{}
 					tx.Write(route, "voice none")
 				})
-			})
+			}).Wrap(true)
 			surface = tx.Surface().A11yLabel("Peer") // surface#0
 			tx.Column(func() {
 				tx.Surface().Grow(1).A11yID("narrow").A11yLabel("Narrow") // surface#1

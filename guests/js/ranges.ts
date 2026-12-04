@@ -101,7 +101,8 @@ const { status, editor } = app.window({ title: "ranges" }, () => {
     const editor = kaya.textarea({ onChange: onEdit }); // textarea#0
     editor.a11yId("doc").a11yLabel("Document").setText(DOC);
     kaya.label({ bind: status }); // label#0
-    kaya.row(() => {
+    kaya.row((bar) => {
+      bar.wrap(true);
       kaya.button("find", { onClick: onFind }); // button#0
       kaya.button("reveal last", { onClick: onRevealLast }); // button#1
       kaya.button("focus editor", { onClick: onFocusEditor }); // button#2

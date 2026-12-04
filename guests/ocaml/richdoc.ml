@@ -90,7 +90,7 @@ let () =
              label ~bind:last (* label#0 *);
              label ~bind:runs (* label#1 *);
              label ~bind:kdoc (* label#2 *);
-             row
+             row ~wrap:true
                [
                  (* button#0 *)
                  button ~text:"numbered"

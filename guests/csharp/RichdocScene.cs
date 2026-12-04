@@ -85,8 +85,9 @@ static class RichdocScene
                 tx.Label(bind: runs); // label#1
                 tx.Label(bind: kdoc); // label#2
 
-                tx.Row(_ =>
+                tx.Row(bar =>
                 {
+                    tx.SetWrap(bar, true);
                     tx.Button("numbered", onClick: t => t.SetList(editor, ListKind.Numbered)); // button#0
                     tx.Button("indent", onClick: t => t.Indent(editor)); // button#1
                     tx.Button("red", onClick: t => t.Color(editor, "#DD1F24")); // button#2

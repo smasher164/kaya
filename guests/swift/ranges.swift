@@ -82,7 +82,8 @@ KayaApp.run { app in
             tx.setA11yId(editor, "doc")
             tx.setA11yLabel(editor, "Document")
             tx.label(bind: status)  // label#0
-            tx.row { _ in
+            tx.row { bar in
+                tx.setWrap(bar, true)
                 tx.button("find") { t in  // button#0
                     let hits = findAll(doc, needle)
                     t.highlightRanges(editor, hits, in: doc)

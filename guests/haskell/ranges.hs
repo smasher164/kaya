@@ -106,6 +106,7 @@ main = kayaMain $ \app -> do
         [ pure editor, -- textarea#0
           labelBound status, -- label#0
           row
+            [Wrap True]
             [ buttonOn -- button#0
                 "find"
                 ( do

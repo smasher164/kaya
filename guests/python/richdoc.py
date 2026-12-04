@@ -127,7 +127,8 @@ with app.window(title="richdoc", width=560.0, height=620.0):
         kaya.label(bind=last)                              # label#0
         kaya.label(bind=runs)                              # label#1
         kaya.label(bind=kdoc)                              # label#2
-        with kaya.row():
+        with kaya.row() as bar:
+            bar.wrap(True)
             kaya.button("numbered", on_click=on_numbered)  # button#0
             kaya.button("indent", on_click=on_indent)      # button#1
             kaya.button("red", on_click=on_red)            # button#2

@@ -63,7 +63,8 @@ const { line, view } = app.window({ title: "far end", width: 520, height: 640 },
   let view: kaya.Widget | null = null;
   kaya.column(() => {
     kaya.label({ bind: line }); // label#0
-    kaya.row(() => {
+    kaya.row((bar) => {
+      bar.wrap(true);
       kaya.button("Connect", {
         onClick: () => {
           if (call !== null || view === null) return;

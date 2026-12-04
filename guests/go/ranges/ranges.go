@@ -114,7 +114,7 @@ func App() *kaya.App {
 						tx.SelectRange(editor, hits[0])
 					}
 				})
-			})
+			}).Wrap(true)
 		}))
 	})
 

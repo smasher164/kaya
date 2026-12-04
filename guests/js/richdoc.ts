@@ -85,7 +85,8 @@ const { last, runs, kdoc, editor } = app.window({ title: "richdoc", width: 560, 
     kaya.label({ bind: last }); // label#0
     kaya.label({ bind: runs }); // label#1
     kaya.label({ bind: kdoc }); // label#2
-    kaya.row(() => {
+    kaya.row((bar) => {
+      bar.wrap(true);
       kaya.button("numbered", { onClick: () => editor.setList(kaya.ListKind.NUMBERED) }); // button#0
       kaya.button("indent", { onClick: () => editor.indent() }); // button#1
       kaya.button("red", { onClick: () => editor.color("#DD1F24") }); // button#2

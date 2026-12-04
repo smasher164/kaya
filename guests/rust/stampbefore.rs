@@ -44,7 +44,8 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                     msgs.on_click(focus, Msg::Focus);
                     let bold = tx.button("bold").id();
                     msgs.on_click(bold, Msg::Bold);
-                });
+                })
+                .wrap(true);
                 doc
             })
             .into_parts();

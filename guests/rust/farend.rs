@@ -104,7 +104,8 @@ pub fn app(ctx: kaya::AppCtx) {
                         let b = tx.button(title).id(); // button#0..#3
                         msgs.on_click(b, msg);
                     }
-                });
+                })
+                .wrap(true);
                 let peer = tx.surface().a11y_label("Peer").id(); // surface#0
                 tx.column(|tx| {
                     tx.surface().grow(1.0).a11y_id("narrow").a11y_label("Narrow"); // surface#1

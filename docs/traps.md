@@ -22450,6 +22450,28 @@ window, taken after the guest had exited).
   to print with the threshold cut ("widget 1 (Grid) spans 0...480px across, 0px
   past its window", "... (TextBlock) ... past its scroll's viewport at
   16...464px"), with the failure picture in the bundle.
+- COMPOSE'S FIRST FULL LANE (2026-12-04, the final matrix at 23410690) found
+  four scenes' button rows past a 360px phone (ranges "node 8 (kind 2) spans
+  292...383px", richdoc's first row, farend, stampbefore): they wrap now, in
+  every guest of each scene. And one FALSE reading: rangertl's vertical fader
+  read "volume spans 296...496px" while its shot shows it standing at 296..344.
+  Compose lays a vertical slider out turned -90 degrees in a layer, so
+  position plus unturned size is the 200px track lying sideways; the wall now
+  reads a node's four corners through localToWindow. LTR hid it (16...216
+  fits the phone).
+
+## A click on a row the step before it creates (measured 2026-12-04)
+
+mac cut_trim-rust-swiftui, in the final matrix at 23410690: `click
+row@placed[p1]` ran 78 ms after the `click button@append` that makes the
+row, while the core's apply took 647 ms under the matrix's load, and failed
+at once with "no such target row@placed[p1]". An expect polls for its target
+until its deadline; an action verb resolves its target once. So a scene
+that acts on a node an earlier action creates reads it first with an expect
+(cut_trim's `expect label@placed_points[p1]`, a read Android can make of a
+row below the phone's window, where `expect_selected` cannot). Whether action verbs
+should wait for an unresolved target on every lane is the maintainer's
+ruling, pending.
 
 ## A drag aimed at a box that moved (measured 2026-12-04)
 

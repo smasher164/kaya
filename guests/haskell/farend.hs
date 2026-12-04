@@ -116,7 +116,7 @@ main = kayaMain $ \app -> do
       column
         [ labelBound route, -- label#0
           row
-            []
+            [Wrap True]
             [ buttonOn "Connect" connect, -- button#0
               buttonOn "Change" (modifyMVar_ peer (\s -> return s {sRgb = 0xC83C1E, sW = 1280, sH = 720, sHz = 440})),
               buttonOn "Quiet" (modifyMVar_ peer (\s -> return s {sHz = 0})),

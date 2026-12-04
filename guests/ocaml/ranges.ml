@@ -87,7 +87,7 @@ let () =
            [
              w editor (* textarea#0 *);
              label ~bind:status (* label#0 *);
-             row
+             row ~wrap:true
                [
                  (* button#0 — find *)
                  button ~text:"find"

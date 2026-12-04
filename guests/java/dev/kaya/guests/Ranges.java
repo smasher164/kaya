@@ -120,7 +120,7 @@ public final class Ranges {
                             t.selectRange(refs.editor, hits.get(0));
                         }
                     });
-                });
+                }).wrap(true);
             }));
         });
 

@@ -87,7 +87,8 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                         let button = tx.button(title).id();
                         msgs.on_click(button, msg);
                     }
-                });
+                })
+                .wrap(true);
                 // A SECOND ROW: nine buttons in one row crushed the phone's
                 // text into a sliver.
                 tx.row(|tx| {

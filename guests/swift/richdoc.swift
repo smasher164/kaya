@@ -79,7 +79,8 @@ KayaApp.run { app in
             tx.label(bind: last)  // label#0
             tx.label(bind: runs)  // label#1
             tx.label(bind: kdoc)  // label#2
-            tx.row { _ in
+            tx.row { bar in
+                tx.setWrap(bar, true)
                 tx.button("numbered") { t in t.setList(editor, .numbered) }  // button#0
                 tx.button("indent") { t in t.indent(editor) }  // button#1
                 tx.button("red") { t in t.color(editor, "#DD1F24") }  // button#2

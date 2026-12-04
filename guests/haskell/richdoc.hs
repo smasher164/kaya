@@ -80,7 +80,7 @@ main = kayaMain $ \app -> do
           labelBound runs, -- label#1
           labelBound kdoc, -- label#2
           row
-            []
+            [Wrap True]
             [ buttonOn "numbered" (submitTx app (setList editor ListNumbered)), -- button#0
               buttonOn "indent" (submitTx app (indent editor)), -- button#1
               buttonOn "red" (submitTx app (color editor "#DD1F24")), -- button#2

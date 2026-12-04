@@ -96,8 +96,9 @@ static class RangesScene
 
                 tx.Label(bind: status); // label#0
 
-                tx.Row(_ =>
+                tx.Row(bar =>
                 {
+                    tx.SetWrap(bar, true);
                     tx.Button("find", onClick: t => // button#0
                     {
                         var hits = FindAll(doc, Needle);

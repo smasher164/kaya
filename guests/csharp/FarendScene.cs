@@ -93,6 +93,7 @@ static class FarendScene
                 tx.Label(bind: route); // label#0
                 tx.Row(buttons =>
                 {
+                    tx.SetWrap(buttons, true);
                     tx.Button("Connect", t => // button#0
                     {
                         if (call != null) return;

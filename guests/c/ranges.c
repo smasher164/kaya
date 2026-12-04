@@ -114,6 +114,7 @@ static void build_scene(void) {
     kaya_tx_bind_text(&tx, W_STATUS, SIG_STATUS);
 
     kaya_tx_create_widget(&tx, W_ROW, KAYA_KIND_ROW);
+    kaya_tx_set_wrap(&tx, W_ROW, 1);
     kaya_tx_create_widget(&tx, W_FIND, KAYA_KIND_BUTTON);
     kaya_tx_set_text(&tx, W_FIND, "find");
     kaya_tx_create_widget(&tx, W_REVEAL, KAYA_KIND_BUTTON);

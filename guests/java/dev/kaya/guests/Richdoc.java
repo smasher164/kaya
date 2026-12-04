@@ -117,7 +117,7 @@ public final class Richdoc {
                                 + file.document().extra().replace('"', '\''));
                         t.write(runs, spell(file.document().runs()));
                     });
-                });
+                }).wrap(true);
                 tx.row(row -> {
                     tx.button("highlight", t -> t.highlight(refs.editor, KayaApp.HighlightColor.YELLOW)); // button#6
                     tx.button("find", t -> { // button#7
