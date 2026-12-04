@@ -3951,6 +3951,7 @@ fn reindex(core: &CoreState, parent: WidgetId) -> windows_core::Result<()> {
                     // one" is Loaded, the focus arm's materialization class,
                     // and the row comes back for a real measure then.
                     remeasure_when_loaded(*child, &element)?;
+                    stamp_tables_natural(core, *child)?;
                     let (natural, mut minimum) = measured_widths(&element)?;
                     // A canvas's column is capped at its natural size, never its
                     // last raster's (docs/traps.md, a redraw canvas's natural size).
@@ -4689,6 +4690,172 @@ fn unicode_name(ch: char) -> Option<String> {
     let len = unsafe { char_name(ch as i32, 0, buffer.as_mut_ptr(), buffer.len() as i32, &mut status) };
     (status <= 0 && len > 0)
         .then(|| String::from_utf8_lossy(&buffer[..len as usize]).into_owned())
+}
+
+/// The overflow wall's furthest reach (docs/traps.md, content wider than its
+/// viewport): the distance, the widget and the sentence.
+#[cfg(feature = "harness")]
+fn overflow_worst(core: &CoreState) -> windows_core::Result<Option<(f64, WidgetId, String)>> {
+    use bindings::Microsoft::UI::Xaml::Media::VisualTreeHelper;
+    let ground: FrameworkElement = windows_core::Interface::cast(&window_ground(&core.window)?)?;
+    let ground_ui: UIElement = ground.cast()?;
+    let ground_node: bindings::Microsoft::UI::Xaml::DependencyObject = ground.cast()?;
+    let room = ground.ActualWidth()?;
+    if room <= 0.0 {
+        return Ok(None);
+    }
+    let mut worst: Option<(f64, WidgetId, String)> = None;
+    for (id, native) in &core.widgets {
+        let ui = native.element()?;
+        let element: FrameworkElement = ui.cast()?;
+        let w = element.ActualWidth()?;
+        if w <= 0.0 || !presented(&element, &ground)? {
+            continue;
+        }
+        let x0 = f64::from(ui.TransformToVisual(&ground_ui)?.TransformPoint(Point { X: 0.0, Y: 0.0 })?.X);
+        let x1 = x0 + w;
+        let mut viewport = None;
+        let mut sideways = false;
+        let mut parent = VisualTreeHelper::GetParent(&ui).ok();
+        while let Some(p) = parent {
+            if p == ground_node {
+                break;
+            }
+            if let Ok(viewer) = windows_core::Interface::cast::<ScrollViewer>(&p) {
+                if viewer.HorizontalScrollBarVisibility()? != ScrollBarVisibility::Disabled {
+                    sideways = true;
+                    break;
+                }
+                if viewport.is_none() {
+                    let v: UIElement = viewer.cast()?;
+                    let at = f64::from(v.TransformToVisual(&ground_ui)?.TransformPoint(Point { X: 0.0, Y: 0.0 })?.X);
+                    viewport = Some((at, at + viewer.ActualWidth()?, "its scroll's viewport"));
+                }
+            }
+            parent = VisualTreeHelper::GetParent(&p).ok();
+        }
+        if sideways {
+            continue;
+        }
+        let (v0, v1, what) = viewport.unwrap_or((0.0, room, "its window"));
+        let past = (x1 - v1).max(v0 - x0);
+        if past > 1.0 && worst.as_ref().is_none_or(|k| past > k.0) {
+            let name = overflow_name(*id, &element)?;
+            worst = Some((
+                past,
+                *id,
+                format!(
+                    "{name} spans {}...{}px across, {}px past {what} at {}...{}px",
+                    x0.round(),
+                    x1.round(),
+                    past.round(),
+                    v0.round(),
+                    v1.round()
+                ),
+            ));
+        }
+    }
+    Ok(worst)
+}
+
+#[cfg(feature = "harness")]
+fn overflow_name(id: WidgetId, element: &FrameworkElement) -> windows_core::Result<String> {
+    let automation = bindings::Microsoft::UI::Xaml::Automation::AutomationProperties::GetAutomationId(element)?.to_string();
+    let class = element
+        .cast::<windows_core::IInspectable>()
+        .and_then(|i| i.GetRuntimeClassName())
+        .map(|n| n.to_string())
+        .unwrap_or_default();
+    let class = class.rsplit('.').next().unwrap_or_default();
+    Ok(if automation.is_empty() {
+        format!("widget {} ({class})", id.0)
+    } else {
+        format!("{automation} ({class})")
+    })
+}
+
+/// The overflowing widget's nearest sideways row as reindex left it: each
+/// column's star weight (the child's natural at reindex), min, max and
+/// width, beside the child's width measured now; then down the widest
+/// child, what each level measures now. Measuring disturbs layout, so this
+/// runs after the verdict's last read.
+#[cfg(feature = "harness")]
+fn overflow_row_words(core: &CoreState, id: WidgetId) -> windows_core::Result<String> {
+    let mut at = id;
+    let row = loop {
+        let Some(&above) = core.tree_parent.get(&at.0) else {
+            return Ok(format!("widget {} has no sideways row above it", id.0));
+        };
+        at = WidgetId(above);
+        if let Some(NativeWidget::Row(g)) | Some(NativeWidget::Column(g)) = core.widgets.get(&at) {
+            if !effective_vertical(core, at) {
+                break g.clone();
+            }
+        }
+    };
+    let defs = row.ColumnDefinitions()?;
+    let mut words = Vec::new();
+    let mut widest: Option<(f64, WidgetId)> = None;
+    for (index, child) in laid_out(core, at).iter().enumerate() {
+        let Some(widget) = core.widgets.get(child) else { continue };
+        let element: FrameworkElement = widget.element()?.cast()?;
+        let column = match defs.GetAt(index as u32) {
+            Ok(def) => {
+                let length = def.Width()?;
+                let unit = match length.GridUnitType {
+                    GridUnitType::Star => "star",
+                    GridUnitType::Auto => "auto",
+                    _ => "px",
+                };
+                format!(
+                    "{unit} {:.0} min {:.0} max {:.0} given {:.0}",
+                    length.Value,
+                    def.MinWidth()?,
+                    def.MaxWidth()?,
+                    def.ActualWidth()?
+                )
+            }
+            Err(_) => "no column".to_string(),
+        };
+        let desired = f64::from(element.cast::<UIElement>()?.DesiredSize()?.Width);
+        let (natural, minimum) = measured_widths(&element)?;
+        if widest.is_none_or(|w| natural > w.0) {
+            widest = Some((natural, *child));
+        }
+        words.push(format!(
+            "{} [{column}] desired {desired:.0}, now measures {natural:.0} natural, {minimum:.0} least",
+            overflow_name(*child, &element)?
+        ));
+    }
+    let mut chain = Vec::new();
+    let mut down = widest.map(|w| w.1);
+    while let Some(node) = down {
+        let mut next: Option<(f64, WidgetId)> = None;
+        for child in laid_out(core, node) {
+            let Some(widget) = core.widgets.get(&child) else { continue };
+            let element: FrameworkElement = widget.element()?.cast()?;
+            let (natural, _) = measured_widths(&element)?;
+            if next.is_none_or(|n| natural > n.0) {
+                next = Some((natural, child));
+            }
+        }
+        if let Some((natural, child)) = next {
+            let element: FrameworkElement = core.widgets[&child].element()?.cast()?;
+            chain.push(format!("{} {natural:.0}", overflow_name(child, &element)?));
+        }
+        down = next.map(|n| n.1);
+        if chain.len() > 12 {
+            break;
+        }
+    }
+    let row_element: FrameworkElement = row.cast()?;
+    Ok(format!(
+        "row {} {:.0}px wide: {}; widest child down: {}",
+        overflow_name(at, &row_element)?,
+        row_element.ActualWidth()?,
+        words.join(" | "),
+        if chain.is_empty() { "nothing".to_string() } else { chain.join(" > ") }
+    ))
 }
 
 /// The colour a container sits on, 0-255 RGBA: the nearest ancestor whose
@@ -6490,6 +6657,43 @@ fn stamp_trace_enabled() -> bool {
 
 fn table_stamp(id: u64, table: &mut WinTable) -> windows_core::Result<()> {
     let outer = table.grid.ActualWidth()?;
+    table_stamp_at(id, table, outer)
+}
+
+/// A TABLE MEASURED FOR ITS NATURAL WIDTH ANSWERS ITS LAST STAMP: the tracks
+/// are pixels filling the width it last had, so a summary table stretched to
+/// a 560 fold kept 528 after the unfold, and one laid out at 900 first kept
+/// 850 and left the grown ledger a 24px strip (docs/traps.md, a WinUI table's
+/// natural width). Before reindex measures a row's ungrown child, the tables
+/// inside it are stamped at their floors; the next layout stamps them at the
+/// width they are given.
+fn stamp_tables_natural(core: &CoreState, child: WidgetId) -> windows_core::Result<()> {
+    TABLES.with_borrow_mut(|tables| {
+        for (id, table) in tables.iter_mut() {
+            let mut at = *id;
+            let inside = loop {
+                if at == child.0 {
+                    break true;
+                }
+                match core.tree_parent.get(&at) {
+                    Some(&above) => at = above,
+                    None => break false,
+                }
+            };
+            if !inside || table.floors.is_empty() {
+                continue;
+            }
+            let Ok(root) = table.grid.XamlRoot() else { continue };
+            let scale = root.RasterizationScale()?;
+            let content: f64 = table.floors.iter().map(|w| (w * scale).round() / scale).sum();
+            let natural = content + 2.0 * table.pad + TABLE_COL_GAP * (table.floors.len() as f64 - 1.0);
+            table_stamp_at(*id, table, natural)?;
+        }
+        Ok(())
+    })
+}
+
+fn table_stamp_at(id: u64, table: &mut WinTable, outer: f64) -> windows_core::Result<()> {
     let inner = outer - 2.0 * table.pad;
     if inner <= 0.0 {
         // No track to divide — before the first layout, and again while
@@ -31467,79 +31671,15 @@ impl crate::harness::Stage for WinUiStage {
             .unwrap_or(1.0)
     }
     fn overflow(&self) -> String {
-        Self::on_ui_read(|core| {
-            use bindings::Microsoft::UI::Xaml::Media::VisualTreeHelper;
-            let ground: FrameworkElement = windows_core::Interface::cast(&window_ground(&core.window)?)?;
-            let ground_ui: UIElement = ground.cast()?;
-            let ground_node: bindings::Microsoft::UI::Xaml::DependencyObject = ground.cast()?;
-            let room = ground.ActualWidth()?;
-            if room <= 0.0 {
-                return Ok(String::new());
-            }
-            let mut worst: Option<(f64, String)> = None;
-            for (id, native) in &core.widgets {
-                let ui = native.element()?;
-                let element: FrameworkElement = ui.cast()?;
-                let w = element.ActualWidth()?;
-                if w <= 0.0 || !presented(&element, &ground)? {
-                    continue;
-                }
-                let x0 = f64::from(ui.TransformToVisual(&ground_ui)?.TransformPoint(Point { X: 0.0, Y: 0.0 })?.X);
-                let x1 = x0 + w;
-                let mut viewport = None;
-                let mut sideways = false;
-                let mut parent = VisualTreeHelper::GetParent(&ui).ok();
-                while let Some(p) = parent {
-                    if p == ground_node {
-                        break;
-                    }
-                    if let Ok(viewer) = windows_core::Interface::cast::<ScrollViewer>(&p) {
-                        if viewer.HorizontalScrollBarVisibility()? != ScrollBarVisibility::Disabled {
-                            sideways = true;
-                            break;
-                        }
-                        if viewport.is_none() {
-                            let v: UIElement = viewer.cast()?;
-                            let at = f64::from(v.TransformToVisual(&ground_ui)?.TransformPoint(Point { X: 0.0, Y: 0.0 })?.X);
-                            viewport = Some((at, at + viewer.ActualWidth()?, "its scroll's viewport"));
-                        }
-                    }
-                    parent = VisualTreeHelper::GetParent(&p).ok();
-                }
-                if sideways {
-                    continue;
-                }
-                let (v0, v1, what) = viewport.unwrap_or((0.0, room, "its window"));
-                let past = (x1 - v1).max(v0 - x0);
-                if past > 1.0 && worst.as_ref().is_none_or(|k| past > k.0) {
-                    let automation = bindings::Microsoft::UI::Xaml::Automation::AutomationProperties::GetAutomationId(&element)?.to_string();
-                    let class = element
-                        .cast::<windows_core::IInspectable>()
-                        .and_then(|i| i.GetRuntimeClassName())
-                        .map(|n| n.to_string())
-                        .unwrap_or_default();
-                    let class = class.rsplit('.').next().unwrap_or_default();
-                    let name = if automation.is_empty() {
-                        format!("widget {} ({class})", id.0)
-                    } else {
-                        format!("{automation} ({class})")
-                    };
-                    worst = Some((
-                        past,
-                        format!(
-                            "{name} spans {}...{}px across, {}px past {what} at {}...{}px",
-                            x0.round(),
-                            x1.round(),
-                            past.round(),
-                            v0.round(),
-                            v1.round()
-                        ),
-                    ));
-                }
-            }
-            Ok(worst.map(|k| k.1).unwrap_or_default())
+        Self::on_ui_read(|core| Ok(overflow_worst(core)?.map(|k| k.2).unwrap_or_default()))
+            .unwrap_or_else(|e| format!("the window's widths could not be read: {e}"))
+    }
+    fn overflow_detail(&self) -> String {
+        Self::on_ui_read(|core| match overflow_worst(core)? {
+            Some((_, id, _)) => overflow_row_words(core, id),
+            None => Ok("the overflow had cleared when its row was read".to_string()),
         })
-        .unwrap_or_else(|e| format!("the window's widths could not be read: {e}"))
+        .unwrap_or_else(|e| format!("the overflowing row could not be read: {e}"))
     }
     fn clipping(&self) -> String {
         // Every live label: XAML's own trimming flag, and the arranged height
@@ -38193,6 +38333,25 @@ mod tests {
         assert_eq!(fed.band(total), 0..256);
         fed.report(0, 256);
         assert_eq!(fed.band(total), 0..512);
+    }
+
+    /// A row measures an ungrown child's natural width only after the tables
+    /// inside it are stamped at their floors (docs/traps.md, a WinUI table's
+    /// natural width): no scene sees it unless the fold's 900 layout lands
+    /// before the unfold.
+    #[test]
+    fn a_row_measures_its_tables_at_their_floors() {
+        const SRC: &str = include_str!("mod.rs");
+        let start = SRC.find("\nfn reindex(").expect("no fn reindex");
+        let end = SRC[start + 1..].find("\n}\n").expect("unterminated fn") + start + 1;
+        let body = &SRC[start..end];
+        let stamp = body.find("stamp_tables_natural(core, *child)?;");
+        let measure = body.find("let (natural, mut minimum) = measured_widths(&element)?;");
+        assert!(
+            matches!((stamp, measure), (Some(s), Some(m)) if s < m),
+            "reindex measures a row child's natural width without first stamping its tables \
+             at their floors (stamp at {stamp:?}, measure at {measure:?})"
+        );
     }
 
     /// THE FOUR LINKS OF THE REPORT LOOP, HELD STATICALLY — because no scene

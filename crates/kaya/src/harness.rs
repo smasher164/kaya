@@ -3407,6 +3407,11 @@ pub trait Stage: Send + 'static {
     fn overflow(&self) -> String {
         String::new()
     }
+    /// Read once, after `overflow` has outlasted its settle: what the
+    /// overflowing widget's row was given and why. May disturb layout.
+    fn overflow_detail(&self) -> String {
+        String::new()
+    }
     /// The layout direction the toolkit resolved at the root: "ltr"/"rtl".
     fn direction(&self) -> String;
     /// Empty when the row's first child sits at its trailing edge; else a
@@ -10103,6 +10108,10 @@ fn run_with_log(
                 log(&format!("KAYA_HARNESS: step-failed {why}"));
                 if !picture.is_empty() {
                     log(&format!("KAYA_HARNESS: failure picture: {picture}"));
+                }
+                let detail = stage.overflow_detail();
+                if !detail.is_empty() {
+                    log(&format!("KAYA_HARNESS: overflow detail: {detail}"));
                 }
             }
             failures.push(why);

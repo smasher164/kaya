@@ -22444,9 +22444,9 @@ window, taken after the guest had exited).
   width, as Compose does): the row wraps now in all nine guests.
   portfolio_python read "ledger spans 883...907px across, 7px past its window
   at 0...900px" after its fold and unfold (resize 560, then 900), the ledger
-  table 24px wide at the window's edge for at least 1.5 s; it did not recur on
-  a filtered run, and that bundle's picture was another leg's, so the cause is
-  unread: the next sighting carries the window. Both WinUI sentences were made
+  table 24px wide at the window's edge for at least 1.5 s; it recurred in the
+  final matrix at 598ba9d8, and its cause is the next entry, "A WinUI table's
+  natural width is its last stamp". Both WinUI sentences were made
   to print with the threshold cut ("widget 1 (Grid) spans 0...480px across, 0px
   past its window", "... (TextBlock) ... past its scroll's viewport at
   16...464px"), with the failure picture in the bundle.
@@ -22459,6 +22459,29 @@ window, taken after the guest had exited).
   position plus unturned size is the 200px track lying sideways; the wall now
   reads a node's four corners through localToWindow. LTR hid it (16...216
   fits the phone).
+
+## A WinUI table's natural width is its last stamp (measured 2026-12-04)
+
+portfolio_python's transactions screen is a row of a hugging summary column
+(labels, a select and the ungrown `recent` table) and the grown ledger. On
+WinUI a table's column tracks are PIXELS, stamped by `table_stamp` to fill
+the table's last ActualWidth, so measured at an infinite width the table
+answers the width it last had. reindex weights an ungrown row child by that
+measure, so the summary kept whatever width the fold had stretched it to.
+The overflow's own row read (`Stage::overflow_detail`, logged as "overflow
+detail" after the wall fails), with the wall forced onto the summary at the
+leg's end: "summary (Grid) [star 528 min 0 max 528 given 528] ... ledger
+(Grid) [star 1 ... given 332]; widest child down: recent (Grid) 504" (528 is
+the summary stretched in the 560 fold). When XAML lays the still-folded
+screen out at 900 before the unfold arrives, the stamp is about 850 and the
+ledger is left a 24px strip past the window's edge (the two sightings,
+w-all and the final matrix at 598ba9d8); otherwise the leg passes with the
+summary too wide. Since then reindex stamps every table under an ungrown row
+child at its floors (`stamp_tables_natural`) before it measures the child,
+and the next layout stamps it at the width it is given: the same read gives
+"summary (Grid) [star 431 ... given 431] ... ledger (Grid) [... given 429]".
+Held by the winui test `a_row_measures_its_tables_at_their_floors`, which
+the guest's unit-test phase runs on every deploy-win.
 
 ## A click on a row the step before it creates (measured 2026-12-04)
 
