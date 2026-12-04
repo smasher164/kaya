@@ -22524,9 +22524,15 @@ at once with "no such target row@placed[p1]". An expect polls for its target
 until its deadline; an action verb resolves its target once. So a scene
 that acts on a node an earlier action creates reads it first with an expect
 (cut_trim's `expect label@placed_points[p1]`, a read Android can make of a
-row below the phone's window, where `expect_selected` cannot). Whether action verbs
-should wait for an unresolved target on every lane is the maintainer's
-ruling, pending.
+row below the phone's window, where `expect_selected` cannot). RULED AND
+BUILT 2026-12-04 (the maintainer: action verbs wait for an unresolved target
+on every lane): every runner waits for an acting verb's target through one
+resolver, to the step's 15s deadline (docs/HACKING.md, "A target waits to
+resolve"). cut_trim's expect stays, since it asserts the placed clip's
+untrimmed points; its pointer here went. The guard is stall.steps'
+`click button#3; click button@arrived`, watched red on all five lanes with
+the wait cut ("no such target button@arrived after 0ms: the button registry
+holds 4, no live one carrying a11y_id "arrived"").
 
 ## A drag aimed at a box that moved (measured 2026-12-04)
 

@@ -19,6 +19,7 @@ public final class Stall {
         app.build(tx -> {
             tx.window(0).title("stall");
             KayaApp.Signal<String> status = tx.signal("ready");
+            KayaApp.Signal<Boolean> arrived = tx.signal(false);
 
             tx.mount(tx.column(col -> {
                 tx.label(status).a11yId("status"); // label#0
@@ -40,6 +41,17 @@ public final class Stall {
                     } catch (InterruptedException e) {
                         Thread.currentThread().interrupt();
                     }
+                });
+                tx.button("late", inner -> { // button#3
+                    try {
+                        Thread.sleep(BLOCK_MS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    inner.write(arrived, true);
+                });
+                tx.when(arrived, t -> {
+                    t.setA11yId(t.button("arrived"), "arrived");
                 });
             }));
         });

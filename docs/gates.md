@@ -1618,6 +1618,19 @@ negatives — the Compose runner had stated the rule and kept it for one
 verb, and the other two runners for none, so an expect's clock could
 start with the answer still in flight (the sort-click class). Ten
 more action verbs are outside the rule and named on the ledger.
+AND AN ACTION WAITS FOR ITS TARGET, since 2026-12-04 (the maintainer's
+ruling; docs/HACKING.md, "A target waits to resolve"): one waiting resolver
+per runner (harness.rs `await_targets`, both interpreters'
+`kayaAwaitTargets`), held by tools/lib/target_wait.py. It reads the core's
+acting verbs off parse(), `is_assertion` and `targets_mut` (33), holds both
+interpreters' `kayaActingVerbs` equal to them both ways, each runner's call
+before the verb's arm and the arm a miss takes, the core's skip limited to an
+observation's index target, and each resolver's retry; the interpreters'
+`kayaKindRegistry` tables join the target-kind census above. Eight watched
+negatives (a verb dropped from each list, a core verb turned observation,
+each runner's call cut, the core letting an action through, the Kotlin retry
+cut). The lane guard is stall.steps' late button, red on all five lanes with
+the wait cut (docs/traps.md, a click on a row the step before it creates).
 AND THE METRICS CLASS CHANNEL, ruled 2026-08-31 (adaptive-layout
 D8): iOS is the one platform whose size class the platform itself
 decides, and the only route it reaches the core is

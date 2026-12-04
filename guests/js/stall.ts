@@ -33,15 +33,25 @@ function ping(): void {
   status.set("pinged");
 }
 
-const { status } = app.window({ title: "stall" }, () => {
+function late(): void {
+  sleep(BLOCK_SECONDS);
+  arrived.set(true);
+}
+
+const { status, arrived } = app.window({ title: "stall" }, () => {
   const status = kaya.signal("ready");
+  const arrived = kaya.signal(false);
   kaya.column(() => {
     kaya.label({ bind: status }).a11yId("status"); // label#0
     kaya.button("block", { onClick: block }); // button#0
     kaya.button("ping", { onClick: ping }); // button#1
     kaya.button("wedge", { onClick: wedge }); // button#2
+    kaya.button("late", { onClick: late }); // button#3
+    kaya.when(arrived, () => {
+      kaya.button("arrived").a11yId("arrived");
+    });
   });
-  return { status };
+  return { status, arrived };
 });
 
 app.run();

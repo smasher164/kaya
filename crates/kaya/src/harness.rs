@@ -2955,6 +2955,10 @@ pub trait Stage: Send + 'static {
     /// uses. Read from the BACKEND'S OWN records of the applied prop,
     /// never the script's hopes.
     fn resolve_id(&self, kind: TargetKind, id: &str, keys: Option<&str>) -> Option<isize>;
+    /// How many widgets of `kind` the backend's registry holds: the length a
+    /// `kind#index` target indexes (`try_resolve`), dead copies included, as
+    /// the index reads count them.
+    fn kind_count(&self, kind: TargetKind) -> usize;
     /// Click the column header at `column` through the platform's real
     /// header path, so it emits sort_requested.
     fn header_click(&self, target: Target, column: u32);
@@ -7074,59 +7078,11 @@ fn run_with_log(
         // (Stage::resolve_id), and with the step as the script wrote it.
         watch.enter(format!("{step:?}"));
         vtrace::step(ordinal, format_args!("{step:?}"));
-        // kind@id targets normalize HERE, once per step, through the
-        // backend's own records — so the index-shaped Stage reads below
-        // never learn about ids. An OBSERVATION retries the resolution on
-        // the poll clock (an id applies with the scene, so absence is a
-        // non-match); an ACTION's target must have been proven by a
-        // preceding expect, so a miss there fails the step at once.
+        // Every target normalizes HERE, once per step, through the one
+        // waiting resolver (`await_targets`), so the index-shaped Stage reads
+        // below never learn about ids.
         let mut step_norm = step.clone();
-        let mut unresolved = None;
-        {
-            let retry = step_norm.is_assertion();
-            for t in step_norm.targets_mut() {
-                let Some(id) = t.id else { continue };
-                let deadline = Instant::now() + POLL_DEADLINE;
-                let mut tries = 0u32;
-                vtrace::note(
-                    "resolve_id",
-                    format_args!(
-                        "-> searching for a {:?} carrying a11y_id {id:?}{}",
-                        t.kind,
-                        t.keys.map_or(String::new(), |keys| format!(" at copy [{keys}]"))
-                    ),
-                );
-                loop {
-                    tries += 1;
-                    if let Some(index) = rebind::resolve_one(&stage, t) {
-                        vtrace::attempt(
-                            "resolve_id",
-                            tries,
-                            format_args!("<- {id:?} resolved to index {index}"),
-                        );
-                        *t = Target { kind: t.kind, index, id: None, keys: None };
-                        break;
-                    }
-                    vtrace::attempt(
-                        "resolve_id",
-                        tries,
-                        format_args!("<- no {:?} carries {id:?} yet", t.kind),
-                    );
-                    if !retry || Instant::now() >= deadline {
-                        unresolved = Some(format!(
-                            "{} names no widget: no {:?} carries a11y_id \"{id}\"{}",
-                            target_spec(t), t.kind,
-                            t.keys.map_or(String::new(), |keys| format!(" at copy [{keys}]"))
-                        ));
-                        break;
-                    }
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-                if unresolved.is_some() {
-                    break;
-                }
-            }
-        }
+        let unresolved = await_targets(&stage, &mut step_norm, Instant::now() + POLL_DEADLINE).err();
         if let Some(text) = unresolved {
             if let Some((log, _)) = log {
                 log(&format!("KAYA_HARNESS: step-failed {text}"));
@@ -11130,6 +11086,62 @@ pub(crate) fn script_of(text: &str) -> Option<&'static str> {
     None
 }
 
+/// THE ONE WAITING RESOLVER (docs/HACKING.md, "A target waits to resolve"):
+/// every Target a step carries resolves here before the step runs. A
+/// `kind@id` target that names no live widget yet, and an ACTION's
+/// `kind#index` past its registry, are retried until they resolve or
+/// `deadline` passes, an action's as an observation's (the maintainer,
+/// 2026-12-04; docs/traps.md, a click on a row the step before it creates).
+/// An observation's index target is the backend read's own business, as
+/// before. tools/check-verbs.py holds the runner to this one door.
+fn await_targets(stage: &impl Stage, step: &mut Step, deadline: Instant) -> Result<(), String> {
+    let acts = !step.is_assertion();
+    let began = Instant::now();
+    for t in step.targets_mut() {
+        if t.id.is_none() && !acts {
+            continue;
+        }
+        let authored = *t;
+        vtrace::note("resolve", format_args!("-> waiting for {}", target_spec(&authored)));
+        let mut tries = 0u32;
+        loop {
+            tries += 1;
+            let hit = match authored.id {
+                Some(_) => rebind::resolve_one(stage, &authored),
+                None => try_resolve(authored.index, stage.kind_count(authored.kind)).map(|_| authored.index),
+            };
+            if let Some(index) = hit {
+                vtrace::attempt("resolve", tries, format_args!("<- resolved to index {index}"));
+                *t = Target { kind: authored.kind, index, id: None, keys: None };
+                break;
+            }
+            vtrace::attempt("resolve", tries, format_args!("<- not yet"));
+            if Instant::now() >= deadline || crate::fault::latched().is_some() {
+                return Err(unresolved_target(stage, &authored, began.elapsed()));
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    Ok(())
+}
+
+/// The waiting resolver's miss: the target as the scene spells it, the time
+/// waited, and what the backend's registry held, each read at the miss. The
+/// interpreters print the same sentence (kayaUnresolvedTarget).
+fn unresolved_target(stage: &impl Stage, t: &Target, waited: Duration) -> String {
+    let spec = target_spec(t);
+    let kind = spec.split(['#', '@']).next().unwrap_or_default().to_owned();
+    let held = stage.kind_count(t.kind);
+    let census = match (t.id, t.keys) {
+        (None, _) => String::new(),
+        (Some(id), Some(keys)) if stage.resolve_id(t.kind, id, None).is_some() => {
+            format!(", a live one carries a11y_id \"{id}\" but none is keyed [{keys}]")
+        }
+        (Some(id), _) => format!(", no live one carrying a11y_id \"{id}\""),
+    };
+    format!("no such target {spec} after {}ms: the {kind} registry holds {held}{census}", waited.as_millis())
+}
+
 fn poll(eval: impl FnMut() -> Result<String, String>) -> Result<String, String> {
     poll_inner(None, eval)
 }
@@ -12755,9 +12767,21 @@ mod tests {
             }
             String::new()
         }
+        fn kind_count(&self, _: TargetKind) -> usize {
+            64
+        }
         fn resolve_id(&self, kind: TargetKind, id: &str, keys: Option<&str>) -> Option<isize> {
             if id == "missing" {
                 return None;
+            }
+            // A widget the app makes a few reads after the step is issued.
+            if id == "late" {
+                let asked = LATE_ASKS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                return (asked >= 3).then_some(5);
+            }
+            // A live copy carrying the id under other keys.
+            if id == "unkeyed" {
+                return keys.is_none().then_some(0);
             }
             // The superseded heart (docs/traps.md): the first answer names a
             // widget that reads off for good, every later one its live
@@ -13354,6 +13378,7 @@ mod tests {
     static RESOLVE_SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
     static NORMALIZED_SEEN: Mutex<Vec<String>> = Mutex::new(Vec::new());
     static SUPERSEDED_ASKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    static LATE_ASKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     static WEDGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     /// The scene-ready wait's negative: a stage that never mounts a root.
     static UNMOUNTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -13508,8 +13533,8 @@ mod tests {
             module_path!().splitn(2, "::").nth(1).unwrap()
         );
         // Every ghost-family verb in one run, then an ACTION whose id
-        // resolves to nothing — the one failure that lands at once
-        // instead of after the 15s poll deadline.
+        // resolves only after the waiting resolver's retries, then an
+        // action that fails at once (the mock's drag_file refuses).
         let dialog_stage = || {
             *DIALOG.lock().unwrap() = Some((
                 "/nowhere".to_owned(),
@@ -13527,7 +13552,8 @@ mod tests {
             run(
                 parse(&format!(
                     "expect label#0 \"ok-text\"\nfile_dialog_goto {}\nfile_choose wanted.txt\n\
-                     file_dialog_name final\nfile_save\nclick button@missing",
+                     file_dialog_name final\nfile_save\nclick button@late\n\
+                     drag_file \"/nowhere\" to label#0",
                     std::env::temp_dir().to_string_lossy()
                 ))
                 .unwrap(),
@@ -13666,10 +13692,10 @@ mod tests {
             "already names 'suggested.txt'",
             "verb=file_save try=1 what=\"<- not yet: file_save: the dialog is still up",
             "verb=file_save try=2",
-            // The id search, and each attempt that resolved nothing.
-            "-> searching for a Button carrying a11y_id 'missing'",
-            "<- no Button carries 'missing' yet",
-            "verb=resolve_id try=1",
+            // The waiting resolver, and each attempt that resolved nothing.
+            "-> waiting for button@late",
+            "verb=resolve try=1 what=\"<- not yet\"",
+            "verb=resolve try=4 what=\"<- resolved to index 5\"",
         ] {
             assert!(text.contains(want), "the trace has no {want:?}:\n{text}");
         }
@@ -14273,6 +14299,9 @@ mod tests {
             fn resolve_id(&self, _: TargetKind, _: &str, _: Option<&str>) -> Option<isize> {
                 Some(0)
             }
+            fn kind_count(&self, _: TargetKind) -> usize {
+                64
+            }
             fn header_click(&self, _: Target, _: u32) {}
             fn child_shares(&self, _: Target) -> String {
                 String::new()
@@ -14867,6 +14896,9 @@ mod tests {
             }
             fn resolve_id(&self, _: TargetKind, _: &str, _: Option<&str>) -> Option<isize> {
                 Some(0)
+            }
+            fn kind_count(&self, _: TargetKind) -> usize {
+                64
             }
             fn header_click(&self, _: Target, _: u32) {}
             fn child_shares(&self, _: Target) -> String {
@@ -15678,28 +15710,46 @@ mod tests {
         );
     }
 
-    /// A missing keyed copy reports the complete script target instead
-    /// of blaming the authored id alone.
+    /// An action waits for a target the app makes after the step is issued
+    /// (docs/traps.md, a click on a row the step before it creates).
     #[test]
-    fn authored_copy_target_failure_keeps_copy_path() {
+    fn an_action_waits_for_a_target_the_app_makes_late() {
         let (tx, rx) = std::sync::mpsc::channel();
-        run(
-            parse(
-                "expect_columns column#0 \"\"\n\
-                 click column@missing[brokerage.taxable]",
-            )
-            .unwrap(),
-            MockStage { seen: &SEEN, verdict: tx },
-        );
+        run(parse("expect_columns column#0 \"\"\nclick button@late").unwrap(), MockStage { seen: &SEEN, verdict: tx });
         let (code, verdict) = rx.recv().unwrap();
-        assert_eq!(code, 1, "{verdict}");
+        assert_eq!(code, 0, "{verdict}");
+        assert!(LATE_ASKS.load(std::sync::atomic::Ordering::SeqCst) >= 4);
+        assert!(SEEN.lock().unwrap().iter().any(|s| s == "click button#5"), "{:?}", SEEN.lock().unwrap());
+    }
+
+    /// Every branch of the waiting resolver's miss, made to print: the
+    /// index past its registry, the id no live widget carries, and the id
+    /// a live copy carries under other keys.
+    #[test]
+    fn an_unresolved_target_names_its_wait_and_the_registry() {
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let stage = MockStage { seen: &SEEN, verdict: tx };
+        let miss = |script: &str| {
+            let mut step = parse(script).unwrap().remove(0);
+            let said = await_targets(&stage, &mut step, Instant::now()).unwrap_err();
+            println!("{said}");
+            said
+        };
+        let said = miss("click button#99");
+        assert!(said.starts_with("no such target button#99 after "), "{said}");
+        assert!(said.ends_with("ms: the button registry holds 64"), "{said}");
+        let said = miss("click column@missing[brokerage.taxable]");
+        assert!(said.starts_with("no such target column@missing[brokerage.taxable] after "), "{said}");
+        assert!(said.ends_with("the column registry holds 64, no live one carrying a11y_id \"missing\""), "{said}");
+        let said = miss("drag label#0 to row@unkeyed[p1]");
+        assert!(said.starts_with("no such target row@unkeyed[p1] after "), "{said}");
         assert!(
-            verdict.contains(
-                "column@missing[brokerage.taxable] names no widget: no Column carries a11y_id \
-                 \"missing\" at copy [brokerage.taxable]"
-            ),
-            "{verdict}"
+            said.ends_with("the row registry holds 64, a live one carries a11y_id \"unkeyed\" but none is keyed [p1]"),
+            "{said}"
         );
+        // An observation's index target stays the backend read's business.
+        let mut step = parse("expect label#99 \"x\"").unwrap().remove(0);
+        assert_eq!(await_targets(&stage, &mut step, Instant::now()), Ok(()));
     }
 
     /// expect_aligned emits the byte-identical "column#0 aligns center"

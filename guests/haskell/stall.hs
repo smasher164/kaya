@@ -19,6 +19,8 @@ main = kayaMain $ \app -> do
   _ <- buildTx app $ do
     window primary [WTitle "stall"]
     status <- signalText "ready"
+    arrived <- signalBool False
+    (arrivedButton, _) <- when_ arrived (withTplAttrs [TplA11yId "arrived"] (button "arrived"))
 
     root <-
       column
@@ -36,7 +38,12 @@ main = kayaMain $ \app -> do
           buttonOn
             "wedge" -- button#2
             (threadDelay wedgeMicros)
-            []
+            [],
+          buttonOn
+            "late" -- button#3
+            (threadDelay blockMicros >> buildTx app (writeSignal arrived True))
+            [],
+          pure arrivedButton
         ]
     mount root
     return ()

@@ -7464,6 +7464,132 @@ object KayaCompose {
 
     internal fun targetOf(spec: String, kind: String, registry: List<KayaNode>): KayaNode? = target(spec, kind, registry)
 
+    /** The waiting resolver's retries print nothing; its miss says what the
+     * registry held ([kayaUnresolvedTarget]). The UI thread's. */
+    private var kayaTargetDiagOff = false
+
+    /** The acting verbs: harness.rs's Steps that `is_assertion` calls false and
+     * whose `targets_mut` hands over a Target. tools/check-verbs.py holds this
+     * list to the core's and KayaSwiftUI.swift's. */
+    private val kayaActingVerbs = setOf(
+        "ax_action", "choose", "clear_search", "click", "click_marker", "compose", "context_open",
+        "double_click", "drag", "drag_file", "format", "header_click", "hold", "hover", "nudge",
+        "pick_color", "pick_font", "pick_text_color", "pointer_down", "release", "rest_pointer",
+        "scroll_end", "scroll_to_row", "select_text", "set_color", "set_date", "set_text", "set_time",
+        "set_value", "swipe_action", "tap_at", "toggle", "unfocus",
+    )
+
+    /** The targets an acting statement names, where harness.rs's parse finds them. */
+    private fun kayaActingTargets(parts: List<String>): List<String> {
+        if (parts.size < 2 || parts[0] !in kayaActingVerbs) return emptyList()
+        return when (parts[0]) {
+            "drag" -> if (parts.size > 3) listOf(parts[1], parts[3]) else listOf(parts[1])
+            "drag_file" -> listOf(parts.last())
+            "pick_font" -> if (parts[1].startsWith("label")) listOf(parts[1]) else emptyList()
+            else -> listOf(parts[1])
+        }
+    }
+
+    /** Every registry a target kind names, harness.rs's parse_target_kind. */
+    private fun kayaKindRegistry(kind: String): List<KayaNode>? = when (kind) {
+        "button" -> KayaSceneModel.buttons
+        "checkbox" -> KayaSceneModel.checkboxes
+        "slider" -> KayaSceneModel.sliders
+        "entry" -> KayaSceneModel.entryWidgets
+        "label" -> KayaSceneModel.labels
+        "column" -> KayaSceneModel.columns
+        "row" -> KayaSceneModel.rows
+        "image" -> KayaSceneModel.images
+        "scroll" -> KayaSceneModel.scrolls
+        "progress" -> KayaSceneModel.progresses
+        "select" -> KayaSceneModel.selects
+        "radio" -> KayaSceneModel.radios
+        "grid" -> KayaSceneModel.grids
+        "search" -> KayaSceneModel.searches
+        "number_field" -> KayaSceneModel.numberFields
+        "color_picker" -> KayaSceneModel.colorPickers
+        "range" -> KayaSceneModel.ranges
+        "video" -> KayaSceneModel.videos
+        "surface" -> KayaSceneModel.surfaces
+        "secure_field" -> KayaSceneModel.secureFields
+        "segmented" -> KayaSceneModel.segmenteds
+        "expander" -> KayaSceneModel.expanders
+        "icon" -> KayaSceneModel.icons
+        "layers" -> KayaSceneModel.layers
+        "textarea" -> KayaSceneModel.textareas
+        "date_picker" -> KayaSceneModel.datePickers
+        "time_picker" -> KayaSceneModel.timePickers
+        "labeled" -> KayaSceneModel.labeleds
+        "canvas" -> KayaSceneModel.canvases
+        else -> null
+    }
+
+    /**
+     * THE ONE WAITING RESOLVER, harness.rs's await_targets: an acting verb's
+     * target that does not resolve yet is retried until it does or
+     * [deadline] (nanoTime) passes. Null once every target resolved, else the
+     * miss. A target whose kind names no registry is left to the verb's own arm.
+     */
+    private fun kayaAwaitTargets(activity: ComponentActivity, parts: List<String>, deadline: Long): String? {
+        val began = System.nanoTime()
+        for (spec in kayaActingTargets(parts)) {
+            val cut = spec.indexOfAny(charArrayOf('#', '@'))
+            val kind = if (cut < 0) spec else spec.substring(0, cut)
+            var tries = 0
+            while (true) {
+                tries++
+                val first = tries == 1
+                val hit = onUi(activity) {
+                    val registry = kayaKindRegistry(kind) ?: return@onUi null
+                    kayaTargetDiagOff = !first
+                    try {
+                        target(spec, kind, registry) != null
+                    } finally {
+                        kayaTargetDiagOff = false
+                    }
+                } ?: break
+                if (hit) {
+                    KayaVTrace.attempt("resolve", tries, "<- $spec resolved")
+                    break
+                }
+                KayaVTrace.attempt("resolve", tries, "<- $spec not yet")
+                if (System.nanoTime() >= deadline) {
+                    val waitedMs = (System.nanoTime() - began) / 1_000_000
+                    return onUi(activity) { kayaUnresolvedTarget(spec, kind, waitedMs) }
+                }
+                Thread.sleep(50)
+            }
+        }
+        return null
+    }
+
+    /** harness.rs's unresolved_target, the same sentence: the target, the
+     * time waited, and what the registry held, read at the miss. */
+    private fun kayaUnresolvedTarget(spec: String, kind: String, waitedMs: Long): String {
+        val registry = kayaKindRegistry(kind).orEmpty()
+        val at = spec.indexOf('@')
+        val census = if (at < 0) {
+            ""
+        } else {
+            val authored = spec.substring(at + 1)
+            val open = authored.indexOf('[')
+            val id = if (open < 0) authored else authored.substring(0, open)
+            kayaTargetDiagOff = true
+            val carried = try {
+                target("$kind@$id", kind, registry) != null
+            } finally {
+                kayaTargetDiagOff = false
+            }
+            if (open >= 0 && carried) {
+                ", a live one carries a11y_id \"$id\" but none is keyed ${authored.substring(open)}"
+            } else {
+                ", no live one carrying a11y_id \"$id\""
+            }
+        }
+        return "no such target $spec after ${waitedMs}ms: the $kind registry holds ${registry.size}$census"
+    }
+
+
     private fun target(spec: String, kind: String, registry: List<KayaNode>): KayaNode? {
         // harness.rs's Target spelling; sortTag is the stamped table identity.
         val at = spec.indexOf('@')
@@ -7510,6 +7636,7 @@ object KayaCompose {
             // stamped it: the key path names the copy (tools/scenes/tasks.steps).
             val hits = live.filter { it.a11yId == id && stampOf(it)?.keys == keys }
             if (hits.size != 1) {
+                if (kayaTargetDiagOff) return null
                 Log.i(
                     "kaya",
                     "KAYA_DIAG keyed target $spec ${if (hits.isEmpty()) "unresolved" else "ambiguous"}: " +
@@ -13346,7 +13473,10 @@ private fun kayaDockHeightRead(activity: ComponentActivity): String = onUi(activ
                 while (retryStep) {
                 retryStep = false
                 val failuresBefore = failures.size
-                when (parts[0]) {
+                val missedTarget = if (attempt == 0) kayaAwaitTargets(activity, parts, stepDeadline) else null
+                if (missedTarget != null) failures.add(missedTarget)
+                when (if (missedTarget != null) "<unresolved target>" else parts[0]) {
+                    "<unresolved target>" -> {}
                     "settle" -> Thread.sleep(parts[1].toLong())
                     // The core's watchdog reading. Polled like every
                     // other expectation — the watchdog needs its

@@ -27639,6 +27639,10 @@ impl crate::harness::Stage for GtkStage {
         });
     }
 
+    fn kind_count(&self, kind: crate::harness::TargetKind) -> usize {
+        Self::on_main(move |core| kind_registry(core, kind).len())
+    }
+
     fn resolve_id(
         &self,
         kind: crate::harness::TargetKind,

@@ -10883,6 +10883,7 @@ private func kayaTarget(_ spec: Substring, _ kind: String, _ registry: [KayaNode
                 return hit
             }
             let liveIds = registry.filter(isLive).map { $0.a11yId }
+            if kayaTargetDiagOff { return nil }
             kayaDiag(
                 "target \(text) unresolved: \(liveIds.count) live \(kind)s; ids "
                     + Set(liveIds).sorted().joined(separator: ","))
@@ -10905,6 +10906,7 @@ private func kayaTarget(_ spec: Substring, _ kind: String, _ registry: [KayaNode
         guard hits.count == 1 else {
             // The miss says what the registry held: a keyed target that
             // resolves nothing is otherwise one sentence for every cause.
+            if kayaTargetDiagOff { return nil }
             let withId = live.filter { $0.a11yId == id }
             let fresh = kayaLiveIds(cached: false)
             let walked = registry.filter {
@@ -11206,6 +11208,123 @@ private func kayaCheckMenuPath(_ path: String) -> String? {
         }
     }
     return nil
+}
+
+/// The waiting resolver's retries print nothing; its miss says what the
+/// registry held (kayaUnresolvedTarget).
+nonisolated(unsafe) private var kayaTargetDiagOff = false
+
+/// The acting verbs: harness.rs's Steps that `is_assertion` calls false and
+/// whose `targets_mut` hands over a Target. tools/check-verbs.py holds this
+/// list to the core's and KayaCompose.kt's.
+let kayaActingVerbs: Set<Substring> = [
+    "ax_action", "choose", "clear_search", "click", "click_marker", "compose", "context_open",
+    "double_click", "drag", "drag_file", "format", "header_click", "hold", "hover", "nudge",
+    "pick_color", "pick_font", "pick_text_color", "pointer_down", "release", "rest_pointer",
+    "scroll_end", "scroll_to_row", "select_text", "set_color", "set_date", "set_text", "set_time",
+    "set_value", "swipe_action", "tap_at", "toggle", "unfocus",
+]
+
+/// The targets an acting statement names, where harness.rs's parse finds them.
+func kayaActingTargets(_ parts: [Substring]) -> [Substring] {
+    guard parts.count > 1, kayaActingVerbs.contains(parts[0]) else { return [] }
+    // Not a switch: tools/check-verbs.py reads a verb's arm by its `case` label.
+    if parts[0] == "drag" { return parts.count > 3 ? [parts[1], parts[3]] : [parts[1]] }
+    if parts[0] == "drag_file" { return [parts[parts.count - 1]] }
+    if parts[0] == "pick_font" { return parts[1].hasPrefix("label") ? [parts[1]] : [] }
+    return [parts[1]]
+}
+
+/// Every registry a target kind names, harness.rs's parse_target_kind.
+@MainActor private func kayaKindRegistry(_ kind: Substring) -> [KayaNode]? {
+    switch kind {
+    case "button": return kayaScene.buttons
+    case "checkbox": return kayaScene.checkboxes
+    case "label": return kayaScene.labels
+    case "slider": return kayaScene.sliders
+    case "date_picker": return kayaScene.datePickers
+    case "time_picker": return kayaScene.timePickers
+    case "image": return kayaScene.images
+    case "icon": return kayaScene.icons
+    case "layers": return kayaScene.layers
+    case "canvas": return kayaScene.canvases
+    case "column": return kayaScene.columns
+    case "row": return kayaScene.rows
+    case "scroll": return kayaScene.scrolls
+    case "progress": return kayaScene.progresses
+    case "select": return kayaScene.selects
+    case "radio": return kayaScene.radios
+    case "grid": return kayaScene.grids
+    case "entry": return kayaScene.entryWidgets
+    case "textarea": return kayaScene.textareas
+    case "labeled": return kayaScene.labeleds
+    case "search": return kayaScene.searches
+    case "number_field": return kayaScene.numberFields
+    case "color_picker": return kayaScene.colorPickers
+    case "range": return kayaScene.ranges
+    case "video": return kayaScene.videos
+    case "secure_field": return kayaScene.secureFields
+    case "segmented": return kayaScene.segmenteds
+    case "expander": return kayaScene.expanders
+    case "surface": return kayaScene.surfaces
+    default: return nil
+    }
+}
+
+/// THE ONE WAITING RESOLVER, harness.rs's await_targets: an acting verb's
+/// target that does not resolve yet is retried until it does or `deadline`
+/// passes. nil once every target resolved, else the miss. A target whose
+/// kind names no registry is left to the verb's own arm.
+func kayaAwaitTargets(_ parts: [Substring], _ deadline: Date) -> String? {
+    let began = Date()
+    for spec in kayaActingTargets(parts) {
+        let kind = spec.prefix { $0 != "#" && $0 != "@" }
+        var tries = 0
+        while true {
+            tries += 1
+            let first = tries == 1
+            let hit = DispatchQueue.main.sync { () -> Bool? in
+                guard let registry = kayaKindRegistry(kind) else { return nil }
+                kayaTargetDiagOff = !first
+                defer { kayaTargetDiagOff = false }
+                return kayaTarget(spec, String(kind), registry) != nil
+            }
+            guard let hit else { break }
+            if hit {
+                KayaVTrace.attempt("resolve", tries, "<- \(spec) resolved")
+                break
+            }
+            KayaVTrace.attempt("resolve", tries, "<- \(spec) not yet")
+            if Date() >= deadline {
+                return DispatchQueue.main.sync {
+                    kayaUnresolvedTarget(spec, kind, Date().timeIntervalSince(began))
+                }
+            }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+    }
+    return nil
+}
+
+/// harness.rs's unresolved_target, the same sentence: the target, the time
+/// waited, and what the registry held, read at the miss.
+@MainActor private func kayaUnresolvedTarget(_ spec: Substring, _ kind: Substring, _ waited: TimeInterval) -> String {
+    let registry = kayaKindRegistry(kind) ?? []
+    var census = ""
+    if let at = spec.firstIndex(of: "@") {
+        let authored = spec[spec.index(after: at)...]
+        let open = authored.firstIndex(of: "[")
+        let id = open.map { authored[..<$0] } ?? authored
+        kayaTargetDiagOff = true
+        let carried = kayaTarget(Substring("\(kind)@\(id)"), String(kind), registry) != nil
+        kayaTargetDiagOff = false
+        if let open, carried {
+            census = ", a live one carries a11y_id \"\(id)\" but none is keyed \(authored[open...])"
+        } else {
+            census = ", no live one carrying a11y_id \"\(id)\""
+        }
+    }
+    return "no such target \(spec) after \(Int(waited * 1000))ms: the \(kind) registry holds \(registry.count)\(census)"
 }
 
 /// context_open's target may be any non-editable widget kind — the
@@ -13142,7 +13261,11 @@ private func kayaRunScript(_ script: String) {
             while retryStep {
                 retryStep = false
                 let failuresBefore = failures.count
+                let missedTarget = attempt == 0 ? kayaAwaitTargets(parts, stepDeadline) : nil
+                if let missedTarget { failures.append(missedTarget) }
                 switch parts[0] {
+            case _ where missedTarget != nil:
+                break
             case "settle":
                 Thread.sleep(forTimeInterval: Double(parts[1])! / 1000)
             case "click":

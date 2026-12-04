@@ -9,7 +9,6 @@ click button@append
 click row@clip[bands]
 click button@append
 expect label@trim_points "no clip selected"
-# docs/traps.md, a click on a row the step before it creates.
 expect label@placed_points[p1] "in 00:00:00:00 out 00:00:02:00"
 click row@placed[p1]
 expect_selected row@placed[p1] on

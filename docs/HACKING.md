@@ -410,6 +410,38 @@ forky build that lost its tag (2026-10-07). The revert also takes back the
 code changes the move needed (docs/deferred.md's ruling entry lists them),
 which leaves the tree that passed on trixie.
 
+## A target waits to resolve (ruled 2026-12-04)
+
+Every step's targets go through ONE waiting resolver per runner before the
+verb runs: harness.rs `await_targets` (the GTK and WinUI lanes),
+KayaSwiftUI.swift `kayaAwaitTargets` (mac and iOS), KayaCompose.kt
+`kayaAwaitTargets` (Android). A target that does not resolve yet is retried
+every 50ms until it does or the step's 15s deadline passes, for an ACTION as
+for an observation (the maintainer's ruling of 2026-12-04; docs/traps.md, a
+click on a row the step before it creates). So a scene may act on a node an
+earlier action creates without an expect in between.
+
+- What counts as unresolved: a `kind@id[keys]` no live widget answers, or an
+  acting verb's `kind#index` past its kind's registry (the core reads it
+  through `Stage::kind_count`). An observation's index target is still the
+  backend read's own business.
+- A target that resolves but cannot be acted on (disabled, hidden, inside a
+  collapsed expander) is NOT waited for: the verb's arm answers as before.
+- The miss is one sentence in all three runners:
+  `no such target <spec> after <N>ms: the <kind> registry holds <n>`, plus
+  `, no live one carrying a11y_id "<id>"` for an id target, or
+  `, a live one carries a11y_id "<id>" but none is keyed [<keys>]` when only
+  the keys miss.
+- The acting verbs are the core's (a Step that `is_assertion` calls false and
+  whose `targets_mut` hands over a Target); the interpreters list them in
+  `kayaActingVerbs`, and tools/check-verbs.py (tools/lib/target_wait.py)
+  holds the three lists equal and each runner's call in place. A new acting
+  verb is waited for in the core by construction and fails check-verbs until
+  both interpreters list it.
+- The guard on every lane is tools/scenes/stall.steps' `click button#3;
+  click button@arrived`: the `late` handler sleeps on the app thread before
+  it shows the button the second click names.
+
 ## Reading a failed lane leg (the instruments, 2026-09-06)
 
 Every runner prints the verdict; what follows it is where the cause is,

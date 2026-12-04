@@ -17761,3 +17761,7 @@ KEY: real session store on Windows, LOCALAPPDATA\dev.kaya.aurora.notes\kaya-sess
 - Closing this means: find the writer (the facet names point at a scene or
   a unit test with two columns), and put the real-store wall on the guest
   (deploy-win before and after its legs and its unit tests), watched red.
+
+## ~~RULING — action verbs wait for an unresolved target (asked 2026-12-04, cut_trim on the mac)~~ COMPLETE 2026-12-04: ruled yes by the maintainer and built in all three runners: harness.rs `await_targets` (GTK, WinUI), KayaSwiftUI.swift and KayaCompose.kt `kayaAwaitTargets`; an acting verb's target is retried to the step's 15s deadline and a miss names the target, the wait and the registry (docs/HACKING.md, "A target waits to resolve"; docs/traps.md, a click on a row the step before it creates). Held by check-verbs (tools/lib/target_wait.py); stall.steps' late button is the lane guard, watched red on all five lanes with the wait cut.
+
+KEY: action waits for its target, await_targets, kayaAwaitTargets, kayaActingVerbs, no such target, click on a row the step before it creates

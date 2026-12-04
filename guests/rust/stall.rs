@@ -7,6 +7,7 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
         Block,
         Ping,
         Wedge,
+        Late,
     }
 
     // Past the watchdog's one-second threshold, and no longer.
@@ -17,9 +18,10 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
     const WEDGE: std::time::Duration = std::time::Duration::from_secs(86_400);
 
     let msgs = kaya::Messages::<Msg>::new();
-    let status = ctx.apply(|tx| {
+    let (status, arrived) = ctx.apply(|tx| {
         tx.window(kaya::DEFAULT_WINDOW).title("stall");
         let status = tx.signal("ready");
+        let arrived = tx.signal(false);
         let root = tx
             .column(|tx| {
                 tx.label(status); // label#0
@@ -29,10 +31,16 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                 msgs.on_click(ping, Msg::Ping);
                 let wedge = tx.button("wedge").id(); // button#2
                 msgs.on_click(wedge, Msg::Wedge);
+                let late = tx.button("late").id(); // button#3
+                msgs.on_click(late, Msg::Late);
+                tx.when(arrived, |t| {
+                    let button = t.button("arrived");
+                    t.a11y_id(button, "arrived");
+                });
             })
             .id();
         tx.mount(root);
-        status
+        (status, arrived)
     });
 
     while let Some(msg) = msgs.next(&ctx) {
@@ -41,6 +49,10 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
             Msg::Block => std::thread::sleep(BLOCK),
             Msg::Ping => ctx.apply(|tx| tx.write(status, "pinged")),
             Msg::Wedge => std::thread::sleep(WEDGE),
+            Msg::Late => {
+                std::thread::sleep(BLOCK);
+                ctx.apply(|tx| tx.write(arrived, true));
+            }
         }
     }
 }

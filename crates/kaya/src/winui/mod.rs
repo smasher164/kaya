@@ -29642,6 +29642,10 @@ impl crate::harness::Stage for WinUiStage {
         });
     }
 
+    fn kind_count(&self, kind: crate::harness::TargetKind) -> usize {
+        Self::on_ui_read(move |core| Ok(registry_ids(core, kind).len())).unwrap_or(0)
+    }
+
     fn resolve_id(
         &self,
         kind: crate::harness::TargetKind,

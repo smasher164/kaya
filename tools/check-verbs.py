@@ -1647,6 +1647,11 @@ TARGET_TABLES = (
      "\n}\n", 'case "{}"'),
     ("KayaCompose.kt", kotlin, "private fun kayaWidgetTarget(",
      "\n    }\n", '"{}" ->'),
+    # The waiting resolver's own tables (tools/lib/target_wait.py).
+    ("KayaSwiftUI.swift", swift, "@MainActor private func kayaKindRegistry(",
+     "\n}\n", 'case "{}"'),
+    ("KayaCompose.kt", kotlin, "private fun kayaKindRegistry(",
+     "\n    }\n", '"{}" ->'),
 )
 
 kind_body = harness[harness.index("fn parse_target_kind("):
@@ -2558,6 +2563,10 @@ def answer_wait(harness_src=None, swift_src=None, kotlin_src=None):
 answer_out, answer_read = answer_wait()
 from resize_shape import run as check_resize_shape
 resize_shape_status = check_resize_shape(g, swift_action_arm)
+# AN ACTION WAITS FOR ITS TARGET (the maintainer, 2026-12-04): one waiting
+# resolver per runner, the three acting-verb lists one census.
+from target_wait import run as check_target_wait
+target_wait_status = check_target_wait(g)
 g.counted("action arms read across the three runners", answer_read,
           floor=len(ACTION_VERBS) * len(ANSWER_RUNNERS))
 for line in answer_out:
@@ -6759,7 +6768,7 @@ if (clip_status or window_status or ink_status or ax_status
         or pump_status or immersive_status or kind_status
         or range_status or media_status or timeout_status or frame_status
         or capture_status or capture_gtk_status or capture_compose_status
-        or resize_shape_status):
+        or resize_shape_status or target_wait_status):
     raise SystemExit(1)
 g.verdict(f"{len(verbs)} verbs, {len(rows)} constants "
           f"({len(canvas_rows)} of them the canvas vocabularies) + "

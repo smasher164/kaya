@@ -14,6 +14,13 @@ click button#0
 click button#1
 expect label#0 "pinged"
 
+# AN ACTION WAITS FOR A TARGET THE APP HAS NOT MADE YET, as an expect does
+# (the maintainer, 2026-12-04; docs/traps.md, a click on a row the step
+# before it creates): `late` sleeps on the app thread before it shows the
+# button this click names, so the click is issued before the button exists.
+click button#3
+click button@arrived
+
 # AND THE WATCHDOG TAKES IT BACK. Without this line the watchdog
 # reported a stall on every healthy run in five of the languages — it
 # counted occurrences into the transport against those the CORE handed

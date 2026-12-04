@@ -14,6 +14,7 @@ KayaApp.run { app in
     app.build { tx in
         tx.window(title: "stall")
         let status = tx.signal(.str("ready"))
+        let arrived = tx.signal(.bool(false))
         let root = tx.column { root in
             tx.setA11yId(tx.label(bind: status), "status")  // label#0
 
@@ -33,6 +34,13 @@ KayaApp.run { app in
                 onClick: { inner in  // button#2
                     Thread.sleep(forTimeInterval: wedgeSeconds)
                 })
+            tx.button(
+                "late",
+                onClick: { inner in  // button#3
+                    Thread.sleep(forTimeInterval: blockSeconds)
+                    inner.write(arrived, .bool(true))
+                })
+            _ = tx.when(arrived) { t in t.setA11yId(t.button("arrived"), "arrived") }
             return root
         }
         tx.mount(root)

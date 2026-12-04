@@ -20,6 +20,7 @@ static class StallScene
         {
             tx.Window(title: "stall");
             var status = tx.Signal("ready");
+            var arrived = tx.Signal(false);
 
             tx.Mount(tx.Column(root =>
             {
@@ -38,6 +39,12 @@ static class StallScene
                 {
                     Thread.Sleep(WedgeMs);
                 });
+                tx.Button("late", inner =>  // button#3
+                {
+                    Thread.Sleep(BlockMs);
+                    inner.Write(arrived, true);
+                });
+                tx.When(arrived, t => t.SetA11yId(t.Button("arrived"), "arrived"));
                 return root;
             }));
             return status;

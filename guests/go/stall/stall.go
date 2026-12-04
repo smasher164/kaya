@@ -21,6 +21,7 @@ func App() *kaya.App {
 	app.Build(func(tx *kaya.Tx) {
 		tx.Window(0).Title("stall")
 		status := tx.Signal("ready")
+		arrived := tx.Signal(false)
 
 		tx.Mount(tx.Column(func() {
 			tx.Label(status).A11yID("status") // label#0
@@ -33,6 +34,13 @@ func App() *kaya.App {
 			})
 			tx.Button("wedge", func(tx *kaya.Tx) { // button#2
 				time.Sleep(wedge)
+			})
+			tx.Button("late", func(tx *kaya.Tx) { // button#3
+				time.Sleep(block)
+				tx.Write(arrived, true)
+			})
+			tx.When(arrived, func(t *kaya.Tpl) {
+				t.SetA11yID(t.Button("arrived"), "arrived")
 			})
 		}))
 	})
