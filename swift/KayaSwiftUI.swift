@@ -22,7 +22,7 @@ import VideoToolbox
 // kaya.h; spelled here for use in switch patterns.
 /// KAYA_SPEC_HASH, asserted against the host's kaya_spec_hash at entry —
 /// the runtime half of the stale-artifact guard, presentation side.
-let kayaSpecHash: UInt64 = 0x5924388addd89793
+let kayaSpecHash: UInt64 = 0xcab6b7180338ab40
 
 private let applyCreate: UInt16 = 1
 private let applySetProp: UInt16 = 2
@@ -1599,6 +1599,8 @@ final class KayaNode: Identifiable {
     // declared-and-empty, which stays PRESENT (tools/check-empty-child.py).
     var drawing: CGImage?
     var drawingScale: CGFloat = 1
+    /// The canvas's natural size in points (apply set_drawing's nat_w, nat_h).
+    var canvasNatural = CGSize.zero
     // The scroll observations (scroll viewports only), recorded by the
     // render's readers, never a model copy.
     var scrollViewportH = 0.0
@@ -8168,7 +8170,10 @@ private func kayaApply(_ batch: Data, _ blobs: [UInt64: Data]) {
                 // handle's at +40.
                 let dscale = raw.loadUnaligned(fromByteOffset: body + 24, as: Double.self)
                 let dhandle = raw.loadUnaligned(fromByteOffset: body + 40, as: UInt64.self)
+                let dnatW = raw.loadUnaligned(fromByteOffset: body + 56, as: Double.self)
+                let dnatH = raw.loadUnaligned(fromByteOffset: body + 72, as: Double.self)
                 if let dnode = kayaScene.nodes[did] {
+                    dnode.canvasNatural = CGSize(width: dnatW, height: dnatH)
                     dnode.drawingScale = CGFloat(dscale)
                     dnode.drawing = kayaDrawingImage(blobs[dhandle], dw, dh)
                 }
@@ -15180,7 +15185,7 @@ private func kayaRunScript(_ script: String) {
                 }
             case "expect_width":
                 // harness.rs's ExpectWidth, the same sentences; a slider's drawn width,
-                // a column's, row's or label's laid-out one (the sidebar's, docs/traps.md).
+                // a column's, row's, canvas's or label's laid-out one (the sidebar's, docs/traps.md).
                 guard parts.count == 3, let wantWidth = Double(parts[2]) else {
                     failures.append("expect_width wants a target and a width in points: \(line)")
                     break
@@ -19958,6 +19963,10 @@ var kayaMacButtons: [UInt64: NSButton] = [:]
         ?? kayaTarget(spec, "number_field", kayaScene.numberFields)
     {
         guard let frame = kayaNodeFrames[node.id] ?? kayaAnchoredFrame(node.id) else { return .some(nil) }
+        return .some(Double(frame.width))
+    }
+    if let node = kayaTarget(spec, "canvas", kayaScene.canvases) {
+        guard let frame = kayaCanvasFrames[node.id] else { return .some(nil) }
         return .some(Double(frame.width))
     }
     guard let node = kayaTarget(spec, "label", kayaScene.labels) else { return nil }

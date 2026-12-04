@@ -4641,6 +4641,8 @@ impl<'a> Tx<'a> {
         // The viewbox rides the DRAWING on the wire, not a prop; remembered
         // here so a redraw in a later handler need not repeat it.
         self.ctx.viewboxes.borrow_mut().insert(w.0, viewbox);
+        // A canvas is declared at its viewbox, empty, so its natural size is the viewbox before any drawing (docs/traps.md, a redraw canvas's natural size).
+        self.draw(w, |_| {});
         Widget { id: w, out: (), tx: self }
     }
 

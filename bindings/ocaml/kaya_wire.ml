@@ -30,7 +30,7 @@ type drop_values = {
 }
 
 (* spec_hash: the protocol fingerprint; the runtime asserts the loaded core agrees. *)
-let spec_hash = 0x5924388addd89793L
+let spec_hash = 0xcab6b7180338ab40L
 let version = "0.0.0"
 
 let value_bool = 1

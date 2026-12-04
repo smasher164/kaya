@@ -22147,7 +22147,8 @@ is 0 and its natural size is its last raster; a redraw canvas given less
 height in a tight window (the x11 window 750 tall under 760 asked) was redrawn
 at that height (24 pt), and its natural size followed. The editor's window is
 860 tall, inside the lane's 1600x1000 screen. GUARD: cut_timeline's inks,
-which read fractions of the canvas's box.
+which read fractions of the canvas's box. (Fixed 2026-12-03: a redraw canvas's
+natural size is its viewbox, the entry "A redraw canvas's natural size".)
 
 **SwiftUI dropped a drop target's surface when it rebuilt the view.** A
 redraw canvas is a new view at each drawing: SwiftUI made the replacement,
@@ -22208,7 +22209,8 @@ Windows timeline landed at y 583, below the VM's screen, where the real
 mouse's drop found no target ("released on no hover at all"). The editor keeps
 the column fill and puts the clip monitor beside the bin, which lifted the
 timeline; the narrow desktop timeline is on the review page for the
-maintainer.
+maintainer. (The Compose half was read and fixed 2026-12-03: the entry "A
+redraw canvas's natural size".)
 
 ## A timeline filled across a column (measured 2026-12-03)
 
@@ -22307,3 +22309,46 @@ inside READY to PAUSED and waits up to 30 s for a link, and kaya's GTK
 capture calls set_state on the main thread, so a capture whose link never
 comes freezes the app for 30 s and the microphone source behind it never
 starts (the "samples none" half). docs/deferred.md holds it.
+
+## A redraw canvas's natural size (measured 2026-12-03)
+
+**Compose gave a grown canvas in a ROW the column's whole remaining height.**
+Compose's canvas measure claimed the bounded height of its constraints for any
+grown canvas, and a Row hands its children the height the Row itself was
+offered, which inside a scrolling column is the column's remainder. In
+sizepolicy (a grown redraw canvas beside a label in a row, a second one
+growing down the column) every grown canvas on Android read 0x0 at the first
+measurement: the row's canvas took the remainder and the column's grower got
+nothing. The same measure is why the editor's timeline, grown across a row,
+was drawn at another track than it showed. A grown canvas now claims only its
+parent's main axis (`flexVertical`); watched red on Android with the condition
+cut (every grown canvas 0x0 again).
+
+**A redraw canvas's natural size was its last raster.** GTK's `KayaCanvas`
+measured its natural size from the last blit, and Compose its unclaimed axes
+from the drawn child, so a canvas squeezed below its viewbox was redrawn small
+and asked for that small size from then on. The core now keeps the first
+viewbox the app declared (`canvas_natural`) and every `set_drawing` carries it
+(nat_w, nat_h); GTK and Compose measure from it, and WinUI caps a canvas's
+row column at it (the column's cap was the last raster's width: "canvas@strip
+208 wide, wanted 400" on windows before). SwiftUI only stores it: the mac's
+strip came back to 400 without it. And every binding's canvas constructor declares an empty drawing at
+its viewbox, so a redraw canvas has a natural size before its first frame (the
+SwiftUI "never starts" entry above). sizepolicy squeezes the window to 240
+wide and back and reads `expect_width canvas@strip 400`; watched red on both
+linux protocols with GTK's rule cut ("canvas@strip 318 wide, wanted 400").
+The squeeze is in width because GTK's root scrolls: a shorter window squeezed
+no canvas (probe, the strip held 300x40 at y 326 in a 290 tall window).
+
+**The GTK ink read scaled by the window's margin.** `canvas_ink` snapshotted
+the toplevel's `WidgetPaintable` at the toplevel's ALLOCATION, but the
+paintable covers the toplevel's BOUNDS, which on x11 carry the CSD shadow (5
+px each side, the x11 toplevel entry above): 480x640 drawn into 470x630, every
+probe scaled by 630/640 from a point 5 px up and left. Near the top of a
+window the error hid inside the drawing; sizepolicy's strip at y 526 read the
+window's ground at 50,90 while the fail shot (rendered from the window's
+content) showed the strip drawn right. Read with the paintable's size printed
+beside the probe (`paintable 480x640`). The read now renders the toplevel at
+its own bounds and offsets each probe by their origin; watched red before the
+fix on x11 (both strip reads, before and after the squeeze).
+

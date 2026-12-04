@@ -4979,13 +4979,15 @@ impl Writer {
                     }
                 })
             }
-            ApplyOp::SetDrawing { id, width, height, scale, pixels } => {
+            ApplyOp::SetDrawing { id, width, height, scale, pixels, natural } => {
                 self.record(APPLY_SET_DRAWING, |b, blobs| {
                     b.extend_from_slice(&id.0.to_le_bytes());
                     b.extend_from_slice(&width.to_le_bytes());
                     b.extend_from_slice(&height.to_le_bytes());
                     write_value(b, &Value::F64(*scale), blobs);
                     write_value(b, &Value::Blob(pixels.clone()), blobs);
+                    write_value(b, &Value::F64(natural.0), blobs);
+                    write_value(b, &Value::F64(natural.1), blobs);
                 })
             }
             ApplyOp::SelectRange { id, range } => self.record(APPLY_SELECT_RANGE, |b, _| {

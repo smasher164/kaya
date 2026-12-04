@@ -199,7 +199,7 @@ static inline void kaya_wire_end(KayaTx *tx, size_t start) {
     }
 }
 /* KAYA_SPEC_HASH: the protocol fingerprint; the runtime asserts the loaded core agrees. */
-#define KAYA_SPEC_HASH 0x5924388addd89793ULL
+#define KAYA_SPEC_HASH 0xcab6b7180338ab40ULL
 #define KAYA_VERSION "0.0.0"
 
 

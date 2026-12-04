@@ -493,6 +493,9 @@ MODS = {
     ("go", "numberfieldde"): NUMBER_FIELD_CUT,
     ("rust-swiftui", "numberfield"): NUMBER_FIELD_CUT,
     ("rust-swiftui", "numberfieldde"): NUMBER_FIELD_CUT,
+    # The squeeze at sizepolicy's end resizes the window, which this host
+    # does not command.
+    ("swift", "sizepolicy"): {"cut": "resize_window", "keep": "expect_raster expect_ink expect_breadth"},
     ("rust-swiftui", "safearea"): {"extra": SAFEAREA_EXTRA},
     ("swift", "grounds"): {"extra": GROUNDS_PHONE_TAIL},
     ("go", "grounds"): {"extra": GROUNDS_PHONE_TAIL},

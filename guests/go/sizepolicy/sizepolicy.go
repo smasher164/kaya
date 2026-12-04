@@ -12,7 +12,7 @@ import (
 var box = kaya.Viewbox{W: 300, H: 120}
 
 // The filled canvases' box: wider than the narrow column, narrower than the window.
-var strip = kaya.Viewbox{W: 300, H: 40}
+var strip = kaya.Viewbox{W: 400, H: 40}
 
 // A rectangle at l..r and t..b as FRACTIONS of the box.
 func panel(d *kaya.Draw, box kaya.Viewbox, l, t, r, b float64, paint kaya.Paint) {
@@ -29,6 +29,13 @@ func panel(d *kaya.Draw, box kaya.Viewbox, l, t, r, b float64, paint kaya.Paint)
 func figure(d *kaya.Draw, box kaya.Viewbox) {
 	panel(d, box, 0.05, 0, 0.95, 1, kaya.PaintGround)
 	panel(d, box, 0.25, 0, 0.75, 1, kaya.PaintSeriesFill)
+}
+
+// A series panel boxed in a quarter inset on every side, so a drawing made at
+// another track than the one shown reads wrong on either axis.
+func boxed(d *kaya.Draw, box kaya.Viewbox) {
+	panel(d, box, 0, 0, 1, 1, kaya.PaintGround)
+	panel(d, box, 0.25, 0.25, 0.75, 0.75, kaya.PaintSeriesFill)
 }
 
 // The bar's RIGHT EDGE is the frame number: the scene asserts exact frames.
@@ -50,7 +57,7 @@ func App() *kaya.App {
 	app := kaya.NewApp()
 
 	app.Build(func(tx *kaya.Tx) {
-		tx.Window(0).Title("sizepolicy").Size(480, 520)
+		tx.Window(0).Title("sizepolicy").Size(480, 640)
 
 		tx.Mount(tx.Column(func() {
 			// SCALE, the default: declared by writing nothing.
@@ -79,6 +86,27 @@ func App() *kaya.App {
 				squeeze := tx.Canvas(strip).Fill(true).A11yID("squeeze").A11yLabel("Squeezed strip")
 				tx.Draw(squeeze, func(d *kaya.Draw) { figure(d, strip) })
 			}).MaxWidth(200).A11yID("narrow")
+
+			// GROWN REDRAW, across a row and down the column.
+			tx.Row(func() {
+				tx.Label(tx.Signal("row"))
+				tx.Canvas(box).Grow(1).A11yID("rowgrow").A11yLabel("Row panel").
+					OnDraw(func(d *kaya.Draw, size kaya.Viewbox) { boxed(d, size) })
+			}).A11yID("liverow")
+			tx.Canvas(box).Grow(1).A11yID("colgrow").A11yLabel("Column panel").
+				OnDraw(func(d *kaya.Draw, size kaya.Viewbox) { boxed(d, size) })
+
+			// A REDRAW STRIP and a fixed one of the same box, each in a row:
+			// squeezed and given its room back, the redraw strip returns to
+			// its viewbox.
+			tx.Row(func() {
+				tx.Canvas(strip).A11yID("strip").A11yLabel("Redrawn strip").
+					OnDraw(func(d *kaya.Draw, size kaya.Viewbox) { boxed(d, size) })
+			}).A11yID("stripr")
+			tx.Row(func() {
+				stripref := tx.Canvas(strip).Fixed().A11yID("stripref").A11yLabel("Fixed strip")
+				tx.Draw(stripref, func(d *kaya.Draw) { boxed(d, strip) })
+			}).A11yID("striprefr")
 		}))
 	})
 

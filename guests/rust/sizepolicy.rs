@@ -7,7 +7,7 @@ use kaya::{FillRule, Paint, Viewbox};
 const BOX: Viewbox = Viewbox(300.0, 120.0);
 
 /// The filled canvases' box: wider than the narrow column, narrower than the window.
-const STRIP: Viewbox = Viewbox(300.0, 40.0);
+const STRIP: Viewbox = Viewbox(400.0, 40.0);
 
 #[derive(Clone)]
 enum Msg {}
@@ -31,6 +31,13 @@ fn figure(d: &mut kaya::Draw, box_: Viewbox) {
     panel(d, box_, 0.25, 0.0, 0.75, 1.0, Paint::SeriesFill);
 }
 
+/// A series panel boxed in a quarter inset on every side, so a drawing made at
+/// another track than the one shown reads wrong on either axis.
+fn boxed(d: &mut kaya::Draw, box_: Viewbox) {
+    panel(d, box_, 0.0, 0.0, 1.0, 1.0, Paint::Ground);
+    panel(d, box_, 0.25, 0.25, 0.75, 0.75, Paint::SeriesFill);
+}
+
 /// The bar's RIGHT EDGE is the frame number: the scene asserts exact frames.
 fn bar(d: &mut kaya::Draw, box_: Viewbox, frame: u32) {
     let right = 0.35 + 0.10 * f64::from(frame);
@@ -45,7 +52,7 @@ fn frame_of(time: f64) -> u32 {
 pub(crate) fn app(ctx: kaya::AppCtx) {
     let msgs = kaya::Messages::<Msg>::new();
     ctx.apply(|tx| {
-        tx.window(kaya::DEFAULT_WINDOW).title("sizepolicy").size(480.0, 520.0);
+        tx.window(kaya::DEFAULT_WINDOW).title("sizepolicy").size(480.0, 640.0);
         let root = tx
             .column(|tx| {
                 // SCALE, the default: declared by writing nothing.
@@ -92,6 +99,39 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                 })
                 .max_width(200.0)
                 .a11y_id("narrow");
+
+                // GROWN REDRAW, across a row and down the column.
+                tx.row(|tx| {
+                    let l = tx.signal("row");
+                    tx.label(l);
+                    tx.canvas(BOX)
+                        .grow(1.0)
+                        .a11y_id("rowgrow")
+                        .a11y_label("Row panel")
+                        .on_draw(&msgs, |d, size| boxed(d, size));
+                })
+                .a11y_id("liverow");
+                tx.canvas(BOX)
+                    .grow(1.0)
+                    .a11y_id("colgrow")
+                    .a11y_label("Column panel")
+                    .on_draw(&msgs, |d, size| boxed(d, size));
+
+                // A REDRAW STRIP and a fixed one of the same box, each in a
+                // row: squeezed and given its room back, the redraw strip
+                // returns to its viewbox.
+                tx.row(|tx| {
+                    tx.canvas(STRIP)
+                        .a11y_id("strip")
+                        .a11y_label("Redrawn strip")
+                        .on_draw(&msgs, |d, size| boxed(d, size));
+                })
+                .a11y_id("stripr");
+                tx.row(|tx| {
+                    let stripref = tx.canvas(STRIP).fixed().a11y_id("stripref").a11y_label("Fixed strip").id();
+                    tx.draw(stripref, |d| boxed(d, STRIP));
+                })
+                .a11y_id("striprefr");
             })
             .id();
         tx.mount(root);

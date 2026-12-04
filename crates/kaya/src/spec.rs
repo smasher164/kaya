@@ -2946,6 +2946,8 @@ pub const SPEC: ProtocolSpec = ProtocolSpec {
                 f("height", FieldTy::U32),
                 f("scale", FieldTy::Value),
                 f("pixels", FieldTy::Value),
+                f("nat_w", FieldTy::Value),
+                f("nat_h", FieldTy::Value),
             ],
             payload: None,
             doc: "THE RASTER, not the ops (docs/canvas-plan.md §1.1): \
@@ -2959,7 +2961,13 @@ pub const SPEC: ProtocolSpec = ProtocolSpec {
                   a scale report, or an appearance flip. A width or height of \
                   0 means the drawing is declared and empty — the node stays \
                   present with no picture, never absent \
-                  (tools/check-empty-child.py's rule).",
+                  (tools/check-empty-child.py's rule).\n\n\
+                  `nat_w`/`nat_h` are the canvas's NATURAL SIZE in points, \
+                  the viewbox it was first declared at (every binding \
+                  declares a canvas at its viewbox, empty), whatever size it \
+                  is drawn at now: a backend measures an unclaimed axis from \
+                  it, so a canvas squeezed and redrawn small comes back to its \
+                  viewbox when the room does.",
         },
         Record {
             kind: 37,

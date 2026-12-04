@@ -9007,6 +9007,8 @@ public final class KayaApp {
             // Remembered so a redraw in a later handler need not repeat
             // it: the viewbox rides the DRAWING on the wire, not a prop.
             canvasViewboxes.put(w.id, viewbox);
+            // A canvas is declared at its viewbox, empty, so its natural size is the viewbox before any drawing (docs/traps.md, a redraw canvas's natural size).
+            draw(w, d -> { });
             return w;
         }
 

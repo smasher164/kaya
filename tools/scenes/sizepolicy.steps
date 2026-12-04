@@ -49,7 +49,7 @@ expect_raster canvas@clock "track"
 # --- fill -------------------------------------------------------------
 # A filled canvas's track is its column's breadth, whether the column is
 # wider than the viewbox (the window) or narrower (column@narrow, 200 of a
-# 300 viewbox): docs/traps.md, a timeline filled across a column.
+# 400 viewbox): docs/traps.md, a timeline filled across a column.
 expect_breadth canvas@span
 expect_raster canvas@span "track"
 expect_ink canvas@span "50,50 = light D2E3F7 dark 212A35"
@@ -57,6 +57,29 @@ expect_breadth canvas@squeeze
 expect_raster canvas@squeeze "track"
 expect_ink canvas@squeeze "50,50 = light D2E3F7 dark 212A35"
 #
+# --- grown redraw, in a row and in a column ---------------------------
+# A series panel boxed a quarter in from every edge: drawn at another track
+# than the one shown, an edge probe lands in the panel or past the drawing
+# (docs/traps.md, a timeline grown across a row).
+expect_ink canvas@rowgrow "50,10 50,90 10,50 90,50 50,50 = light FFFFFF/FFFFFF/FFFFFF/FFFFFF/D2E3F7 dark 16181C/16181C/16181C/16181C/212A35"
+expect_ink canvas@colgrow "50,10 50,90 10,50 90,50 50,50 = light FFFFFF/FFFFFF/FFFFFF/FFFFFF/D2E3F7 dark 16181C/16181C/16181C/16181C/212A35"
+#
 # NO `expect_ax` HERE, structurally: a canvas being an image to an
 # assistive client is canvas.steps' assertion (§9), on the scene wired
 # through the linux a11y bus leg.
+#
+# --- a squeezed window given back -------------------------------------
+# A redraw canvas's natural size is its viewbox, never its last raster: the
+# redraw strip, squeezed below its 400 viewbox by the narrowest window and
+# given its room back, is 400 wide again, as the fixed strip is (docs/traps.md,
+# a redraw canvas's natural size). The squeeze is in WIDTH: GTK's root
+# scrolls, so a shorter window squeezes no canvas there. The phones cut
+# here, as at every resize_window, and keep the strip's ink read before it.
+expect_ink canvas@strip "50,10 50,90 10,50 90,50 50,50 = light FFFFFF/FFFFFF/FFFFFF/FFFFFF/D2E3F7 dark 16181C/16181C/16181C/16181C/212A35"
+resize_window 240x300
+settle 400
+resize_window 480x640
+settle 400
+expect_width canvas@stripref 400
+expect_width canvas@strip 400
+expect_ink canvas@strip "50,10 50,90 10,50 90,50 50,50 = light FFFFFF/FFFFFF/FFFFFF/FFFFFF/D2E3F7 dark 16181C/16181C/16181C/16181C/212A35"

@@ -528,6 +528,9 @@ struct CoreState {
     // container; `flush_tracks` stamps, once per batch (winui/order.rs).
     child_order: ChildOrder,
     grow: HashMap<WidgetId, f64>,
+    /// Each canvas's natural size, the viewbox the core names with every
+    /// drawing (docs/traps.md, a redraw canvas's natural size).
+    canvas_natural: HashMap<WidgetId, (f64, f64)>,
     /// Container align modes (the align spec enum's wire values): reindex
     /// stamps the cross alignment onto every child after any structural
     /// change, so late arrivals take the same path.
@@ -3949,6 +3952,12 @@ fn reindex(core: &CoreState, parent: WidgetId) -> windows_core::Result<()> {
                     // and the row comes back for a real measure then.
                     remeasure_when_loaded(*child, &element)?;
                     let (natural, mut minimum) = measured_widths(&element)?;
+                    // A canvas's column is capped at its natural size, never its
+                    // last raster's (docs/traps.md, a redraw canvas's natural size).
+                    let natural = match widget {
+                        NativeWidget::Canvas(_) => natural.max(core.canvas_natural.get(child).map_or(0.0, |n| n.0)),
+                        _ => natural,
+                    };
                     // A BUTTON MAY SHRINK TO ITS CAPTION'S LONGEST WORD AND NO
                     // FURTHER (docs/flex-shrink-plan.md §3's floor, one kind
                     // over): measured at zero width a Button answers its
@@ -18967,7 +18976,8 @@ fn apply(core: &mut CoreState, op: ApplyOp) -> windows_core::Result<()> {
         } => {
             declare_table(core, id, sorted, direction, titles, tag)?;
         }
-        ApplyOp::SetDrawing { id, width, height, scale, pixels } => {
+        ApplyOp::SetDrawing { id, width, height, scale, pixels, natural } => {
+            core.canvas_natural.insert(id, natural);
             if let Some(NativeWidget::Canvas(image)) = core.widgets.get(&id) {
                 set_drawing(&image.clone(), width, height, scale, &pixels.0)?;
             }
@@ -23260,6 +23270,7 @@ fn setup(occ_tx: OccSink, tx_rx: Receiver<Transaction>) -> windows_core::Result<
             forms: std::collections::HashSet::new(),
             child_order: ChildOrder::default(),
             grow: HashMap::new(),
+            canvas_natural: HashMap::new(),
             aligns: HashMap::new(),
             axes: HashMap::new(),
             spacings: HashMap::new(),

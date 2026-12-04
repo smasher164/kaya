@@ -6259,6 +6259,8 @@ export function canvas(viewbox: Size, opts: CanvasOptions = {}): Widget {
   const [w, h] = viewbox;
   const handle = widget(wire.KIND_CANVAS);
   _canvasViewboxes.set(handle.id, [Number(w), Number(h)]);
+  // A canvas is declared at its viewbox, empty, so its natural size is the viewbox before any drawing (docs/traps.md, a redraw canvas's natural size).
+  handle.draw(() => {});
   setGrow(handle, opts);
   sizePolicy(handle, opts);
   setBleed(handle, opts);

@@ -10,7 +10,7 @@ static class SizepolicyScene
     static readonly Viewbox Box = new Viewbox(300.0, 120.0);
 
     // The filled canvases' box: wider than the narrow column, narrower than the window.
-    static readonly Viewbox Strip = new Viewbox(300.0, 40.0);
+    static readonly Viewbox Strip = new Viewbox(400.0, 40.0);
 
     /// A rectangle at l..r and t..b as FRACTIONS of the box.
     static void Panel(
@@ -33,6 +33,14 @@ static class SizepolicyScene
         Panel(d, box, 0.25, 0.0, 0.75, 1.0, Paint.SeriesFill);
     }
 
+    /// A series panel boxed in a quarter inset on every side, so a drawing
+    /// made at another track than the one shown reads wrong on either axis.
+    static void Boxed(Draw d, Viewbox box)
+    {
+        Panel(d, box, 0.0, 0.0, 1.0, 1.0, Paint.Ground);
+        Panel(d, box, 0.25, 0.25, 0.75, 0.75, Paint.SeriesFill);
+    }
+
     /// The bar whose RIGHT EDGE is the frame number; the scene asserts exact
     /// frames.
     static void Bar(Draw d, Viewbox box, long frame)
@@ -52,7 +60,7 @@ static class SizepolicyScene
 
         app.Build(tx =>
         {
-            tx.Window(title: "sizepolicy", width: 480, height: 520);
+            tx.Window(title: "sizepolicy", width: 480, height: 640);
 
             tx.Mount(tx.Column(root =>
             {
@@ -98,6 +106,41 @@ static class SizepolicyScene
                 });
                 tx.SetMaxWidth(narrow, 200);
                 tx.SetA11yId(narrow, "narrow");
+
+                // GROWN REDRAW, across a row and down the column.
+                var liverow = tx.Row(liverow =>
+                {
+                    tx.Label("row");
+                    var rowgrow = tx.Canvas(Box, grow: 1.0).OnDraw((d, size) => Boxed(d, size));
+                    tx.SetA11yId(rowgrow, "rowgrow");
+                    tx.SetA11yLabel(rowgrow, "Row panel");
+                    return liverow;
+                });
+                tx.SetA11yId(liverow, "liverow");
+                var colgrow = tx.Canvas(Box, grow: 1.0).OnDraw((d, size) => Boxed(d, size));
+                tx.SetA11yId(colgrow, "colgrow");
+                tx.SetA11yLabel(colgrow, "Column panel");
+
+                // A REDRAW STRIP and a fixed one of the same box, each in a
+                // row: squeezed and given its room back, the redraw strip
+                // returns to its viewbox.
+                var stripr = tx.Row(stripr =>
+                {
+                    var strip = tx.Canvas(Strip).OnDraw((d, size) => Boxed(d, size));
+                    tx.SetA11yId(strip, "strip");
+                    tx.SetA11yLabel(strip, "Redrawn strip");
+                    return stripr;
+                });
+                tx.SetA11yId(stripr, "stripr");
+                var striprefr = tx.Row(striprefr =>
+                {
+                    var stripref = tx.Canvas(Strip).Fixed();
+                    tx.SetA11yId(stripref, "stripref");
+                    tx.SetA11yLabel(stripref, "Fixed strip");
+                    tx.Draw(stripref, d => Boxed(d, Strip));
+                    return striprefr;
+                });
+                tx.SetA11yId(striprefr, "striprefr");
                 return root;
             }));
         });

@@ -783,6 +783,8 @@ class KayaNode(val id: Long, val kind: Int, val tag: ByteArray) {
     // this number is the drawing's size in dp.
     var drawing by mutableStateOf<ImageBitmap?>(null)
     var drawingScale by mutableStateOf(1.0)
+    /** The canvas's natural size in dp (apply set_drawing's nat_w, nat_h). */
+    var canvasNatural by mutableStateOf(Pair(0.0, 0.0))
     // The toolkit's own ScrollState is both the observation source
     // (maxValue > 0 = overflow; value == maxValue = at end) and what
     // scroll_end drives.
@@ -3869,7 +3871,7 @@ object KayaCompose {
     @JvmStatic
     fun canPlay(mime: String, codecs: String): Boolean = kayaCanPlay(mime, codecs)
 
-    private const val SPEC_HASH: ULong = 0x5924388addd89793uL
+    private const val SPEC_HASH: ULong = 0xcab6b7180338ab40uL
 
     private const val APPLY_CREATE = 1
     private const val APPLY_SET_PROP = 2
@@ -6511,8 +6513,15 @@ object KayaCompose {
                     b.int // its len
                     val scale = b.double
                     val handle = readBlobHandle(b)
+                    b.int // nat_w's type
+                    b.int // its len
+                    val natW = b.double
+                    b.int // nat_h's type
+                    b.int // its len
+                    val natH = b.double
                     val node = KayaSceneModel.nodes[id]
                         ?: error("kaya: set_drawing targets unknown widget $id")
+                    node.canvasNatural = Pair(natW, natH)
                     node.drawingScale = if (scale.isFinite() && scale > 0.0) scale else 1.0
                     node.drawing = kayaDrawingBitmap(blobs[handle], width, height)
                 }
@@ -10109,6 +10118,8 @@ private fun kayaFrameWidthRead(activity: ComponentActivity, spec: String): Doubl
     val field = target(spec, "entry", KayaSceneModel.entryWidgets)
         ?: target(spec, "number_field", KayaSceneModel.numberFields)
     if (field != null) return (kayaFieldRects[field.id] ?: return Double.NaN).width / density
+    val canvas = target(spec, "canvas", KayaSceneModel.canvases)
+    if (canvas != null) return (kayaCanvasBoxes[canvas.id] ?: return Double.NaN).width() / density
     val node = target(spec, "label", KayaSceneModel.labels) ?: return null
     val rect = kayaOverlapRects[node.id] ?: kayaTextRects[node.id] ?: return Double.NaN
     return rect.width / density
@@ -16142,8 +16153,8 @@ private fun kayaDockHeightRead(activity: ComponentActivity): String = onUi(activ
                     }
                     "expect_width" -> {
                         // harness.rs's ExpectWidth, the same sentences: the
-                        // slider's drawn width in dp, a column's, row's or
-                        // label's laid-out one.
+                        // slider's drawn width in dp, a column's, row's,
+                        // canvas's or label's laid-out one.
                         val wantWidth = parts.getOrNull(2)?.toDoubleOrNull()
                         if (parts.size != 3 || wantWidth == null) {
                             failures.add("expect_width wants a target and a width in points: $line")
@@ -23170,17 +23181,25 @@ private fun KayaRenderCore(
             ) { measurables, constraints ->
                 val placeables = measurables.map { it.measure(Constraints()) }
                 val grown = node.grow > 0
+                // AN UNCLAIMED AXIS IS THE NATURAL SIZE, the viewbox the core
+                // names, never the last blit (docs/traps.md, a redraw canvas's
+                // natural size). A grown canvas in a ROW claims only its main
+                // axis: the height a Row offers is the column's remainder,
+                // not the row's (docs/traps.md, a timeline grown across a row).
+                val (natW, natH) = node.canvasNatural
+                val naturalW = if (natW > 0.0) (natW * canvasDensity).roundToInt()
+                    else (placeables.maxOfOrNull { it.width } ?: 0)
+                val naturalH = if (natH > 0.0) (natH * canvasDensity).roundToInt()
+                    else (placeables.maxOfOrNull { it.height } ?: 0)
                 val width = if (grown && constraints.hasBoundedWidth) {
                     constraints.maxWidth
                 } else {
-                    (placeables.maxOfOrNull { it.width } ?: 0)
-                        .coerceIn(constraints.minWidth, constraints.maxWidth)
+                    naturalW.coerceIn(constraints.minWidth, constraints.maxWidth)
                 }
-                val height = if (grown && constraints.hasBoundedHeight) {
+                val height = if (grown && flexVertical != false && constraints.hasBoundedHeight) {
                     constraints.maxHeight
                 } else {
-                    (placeables.maxOfOrNull { it.height } ?: 0)
-                        .coerceIn(constraints.minHeight, constraints.maxHeight)
+                    naturalH.coerceIn(constraints.minHeight, constraints.maxHeight)
                 }
                 layout(width, height) {
                     // CENTRED, which is the letterbox: `scale` fits its

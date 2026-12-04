@@ -5821,6 +5821,8 @@ sealed class Tx : IDisposable
         // about; the guest side remembers it so a redraw in a later
         // handler does not repeat it.
         App.CanvasViewboxes[w.Id] = viewbox;
+        // A canvas is declared at its viewbox, empty, so its natural size is the viewbox before any drawing (docs/traps.md, a redraw canvas's natural size).
+        Draw(w, _ => { });
         if (grow is double g) SetGrow(w, g);
         return w;
     }

@@ -481,6 +481,9 @@ MODS = {
     "portfolio": {"cut": ("resize_window", "expect_window=column@ledger",
                           "expect_folded column@summary column@ledger"),
                   "append": "expect_folded column@summary column@ledger;"},
+    # The squeeze at the scene's end resizes the window, which this host
+    # does not command.
+    "sizepolicy": {"cut": ("resize_window", "expect_raster expect_ink expect_breadth", "")},
     "dirty": {"cut": ("close_window", "expect_dirty", ""),
               "append": 'expect_title "dirty"'},
     # THE DETENT IS THE PHONES' TO ANSWER (docs/sheet-plan.md §4): the

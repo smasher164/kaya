@@ -9,7 +9,7 @@ import kaya
 BOX = (300.0, 120.0)
 
 # The filled canvases' box: wider than the narrow column, narrower than the window.
-STRIP = (300.0, 40.0)
+STRIP = (400.0, 40.0)
 
 
 def panel(d, box, left, top, right, bottom, paint):
@@ -32,6 +32,13 @@ def figure(d, box):
     panel(d, box, 0.25, 0.0, 0.75, 1.0, "series_fill")
 
 
+def boxed(d, box):
+    """A series panel boxed in a quarter inset on every side, so a drawing
+    made at another track than the one shown reads wrong on either axis."""
+    panel(d, box, 0.0, 0.0, 1.0, 1.0, "ground")
+    panel(d, box, 0.25, 0.25, 0.75, 0.75, "series_fill")
+
+
 def bar(d, box, frame):
     """The animating canvas's bar, whose RIGHT EDGE is the frame number:
     35 hundredths plus ten per frame."""
@@ -46,7 +53,7 @@ def frame_of(time):
 
 app = kaya.App()
 
-with app.window(title="sizepolicy", width=480, height=520):
+with app.window(title="sizepolicy", width=480, height=640):
     with kaya.column():
         # SCALE, the default: declared by writing nothing.
         fit = kaya.canvas(BOX, grow=1)
@@ -82,5 +89,28 @@ with app.window(title="sizepolicy", width=480, height=520):
             squeeze.a11y_id("squeeze").a11y_label("Squeezed strip")
             with squeeze.draw() as d:
                 figure(d, STRIP)
+
+        # GROWN REDRAW, across a row and down the column.
+        with kaya.row() as liverow:
+            liverow.a11y_id("liverow")
+            kaya.label("row")
+            rowgrow = kaya.canvas(BOX, grow=1, on_draw=boxed)
+            rowgrow.a11y_id("rowgrow").a11y_label("Row panel")
+        colgrow = kaya.canvas(BOX, grow=1, on_draw=boxed)
+        colgrow.a11y_id("colgrow").a11y_label("Column panel")
+
+        # A REDRAW STRIP and a fixed one of the same box, each in a row:
+        # squeezed and given its room back, the redraw strip returns to its
+        # viewbox.
+        with kaya.row() as stripr:
+            stripr.a11y_id("stripr")
+            strip = kaya.canvas(STRIP, on_draw=boxed)
+            strip.a11y_id("strip").a11y_label("Redrawn strip")
+        with kaya.row() as striprefr:
+            striprefr.a11y_id("striprefr")
+            stripref = kaya.canvas(STRIP, fixed=True)
+            stripref.a11y_id("stripref").a11y_label("Fixed strip")
+            with stripref.draw() as d:
+                boxed(d, STRIP)
 
 sys.exit(app.run())

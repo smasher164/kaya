@@ -9,7 +9,7 @@ KayaApp.run { app in
     /// and `fixed` disagree about.
     let box = KayaViewbox(300.0, 120.0)
     // The filled canvases' box: wider than the narrow column, narrower than the window.
-    let strip = KayaViewbox(300.0, 40.0)
+    let strip = KayaViewbox(400.0, 40.0)
 
     /// A rectangle at `l..r` and `t..b` as FRACTIONS of the box.
     func panel(
@@ -34,6 +34,13 @@ KayaApp.run { app in
         panel(d, box, 0.25, 0.0, 0.75, 1.0, .seriesFill)
     }
 
+    /// A series panel boxed in a quarter inset on every side, so a drawing
+    /// made at another track than the one shown reads wrong on either axis.
+    func boxed(_ d: KayaDraw, _ box: KayaViewbox) {
+        panel(d, box, 0.0, 0.0, 1.0, 1.0, .ground)
+        panel(d, box, 0.25, 0.25, 0.75, 0.75, .seriesFill)
+    }
+
     /// The bar whose RIGHT EDGE is the frame number; the scene asserts exact
     /// frames.
     func bar(_ d: KayaDraw, _ box: KayaViewbox, _ frame: UInt32) {
@@ -48,7 +55,7 @@ KayaApp.run { app in
     }
 
     app.build { tx in
-        tx.window(title: "sizepolicy", width: 480, height: 520)
+        tx.window(title: "sizepolicy", width: 480, height: 640)
         let root = tx.column { root in
             // SCALE (the default)
             let fit = tx.canvas(box, grow: 1.0)
@@ -91,6 +98,41 @@ KayaApp.run { app in
             }
             tx.setMaxWidth(narrow, 200)
             tx.setA11yId(narrow, "narrow")
+
+            // GROWN REDRAW, across a row and down the column.
+            let liverow = tx.row { liverow in
+                tx.label("row")
+                let rowgrow = tx.canvas(box, grow: 1.0)
+                tx.setA11yId(rowgrow, "rowgrow")
+                tx.setA11yLabel(rowgrow, "Row panel")
+                rowgrow.onDraw { d, size in boxed(d, size) }
+                return liverow
+            }
+            tx.setA11yId(liverow, "liverow")
+            let colgrow = tx.canvas(box, grow: 1.0)
+            tx.setA11yId(colgrow, "colgrow")
+            tx.setA11yLabel(colgrow, "Column panel")
+            colgrow.onDraw { d, size in boxed(d, size) }
+
+            // A REDRAW STRIP and a fixed one of the same box, each in a row:
+            // squeezed and given its room back, the redraw strip returns to
+            // its viewbox.
+            let stripr = tx.row { stripr in
+                let redrawn = tx.canvas(strip)
+                tx.setA11yId(redrawn, "strip")
+                tx.setA11yLabel(redrawn, "Redrawn strip")
+                redrawn.onDraw { d, size in boxed(d, size) }
+                return stripr
+            }
+            tx.setA11yId(stripr, "stripr")
+            let striprefr = tx.row { striprefr in
+                let stripref = tx.canvas(strip).fixed()
+                tx.setA11yId(stripref, "stripref")
+                tx.setA11yLabel(stripref, "Fixed strip")
+                tx.draw(stripref) { d in boxed(d, strip) }
+                return striprefr
+            }
+            tx.setA11yId(striprefr, "striprefr")
             return root
         }
         tx.mount(root)

@@ -9,7 +9,7 @@ let box : viewbox = (300.0, 120.0)
 
 (* The filled canvases' box: wider than the narrow column, narrower than the
    window. *)
-let strip : viewbox = (300.0, 40.0)
+let strip : viewbox = (400.0, 40.0)
 
 (* A rectangle at [l..r] and [t..b] as FRACTIONS of the box. *)
 let panel d ((w, h) : viewbox) l t r b paint =
@@ -26,6 +26,12 @@ let figure d box =
   panel d box 0.05 0.0 0.95 1.0 Ground;
   panel d box 0.25 0.0 0.75 1.0 Series_fill
 
+(* A series panel boxed in a quarter inset on every side, so a drawing made at
+   another track than the one shown reads wrong on either axis. *)
+let boxed d box =
+  panel d box 0.0 0.0 1.0 1.0 Ground;
+  panel d box 0.25 0.25 0.75 0.75 Series_fill
+
 (* The bar whose RIGHT EDGE is the frame number; the scene pins exact frames. *)
 let bar d box frame =
   panel d box 0.25 0.0 (0.35 +. (0.10 *. float_of_int frame)) 1.0 Axis
@@ -38,7 +44,7 @@ let () =
   let app = Kaya_app.create () in
 
   build app (fun () ->
-     window ~title:"sizepolicy" ~width:480.0 ~height:520.0 ();
+     window ~title:"sizepolicy" ~width:480.0 ~height:640.0 ();
 
      let root =
        column
@@ -72,6 +78,28 @@ let () =
              in
              set_max_width narrow 200.0;
              narrow);
+           (* GROWN REDRAW, across a row and down the column. *)
+           row ~a11y_id:"liverow"
+             [
+               label ~text:"row";
+               canvas ~grow:1.0 ~a11y_id:"rowgrow" ~a11y_label:"Row panel"
+                 ~viewbox:box ~on_draw:(fun d size -> boxed d size);
+             ];
+           canvas ~grow:1.0 ~a11y_id:"colgrow" ~a11y_label:"Column panel"
+             ~viewbox:box ~on_draw:(fun d size -> boxed d size);
+           (* A REDRAW STRIP and a fixed one of the same box, each in a row:
+              squeezed and given its room back, the redraw strip returns to
+              its viewbox. *)
+           row ~a11y_id:"stripr"
+             [
+               canvas ~a11y_id:"strip" ~a11y_label:"Redrawn strip"
+                 ~viewbox:strip ~on_draw:(fun d size -> boxed d size);
+             ];
+           row ~a11y_id:"striprefr"
+             [
+               canvas ~a11y_id:"stripref" ~a11y_label:"Fixed strip"
+                 ~viewbox:strip ~draw:(fun d -> boxed d strip) ~fixed:true;
+             ];
          ]
          ()
      in

@@ -24,7 +24,7 @@ data Value = VBool Bool | VI64 Int64 | VF64 Double | VStr String | VBlob Word64
 
 -- | specHash: the protocol fingerprint; the runtime asserts the loaded core agrees.
 specHash :: Word64
-specHash = 0x5924388addd89793
+specHash = 0xcab6b7180338ab40
 kayaVersion :: String
 kayaVersion = "0.0.0"
 

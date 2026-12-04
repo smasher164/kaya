@@ -14,7 +14,7 @@ import (
 
 const (
 	// SpecHash: the protocol fingerprint; the runtime asserts the loaded core agrees.
-	SpecHash uint64 = 0x5924388addd89793
+	SpecHash uint64 = 0xcab6b7180338ab40
 	Version = "0.0.0"
 
 	ValueBool = 1

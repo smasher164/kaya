@@ -86,6 +86,8 @@ static void build_scene(void) {
     kaya_tx_add_child(&tx, W_ROOT, W_FULL);
 
     kaya_tx_create_widget(&tx, W_GROUND, KAYA_KIND_CANVAS);
+    /* Declared at its viewbox, empty, as every binding's canvas is. */
+    kaya_tx_set_drawing(&tx, W_GROUND, kaya_f64(300.0), kaya_f64(200.0), 0, 0, NULL, 0);
     kaya_tx_set_grow(&tx, W_GROUND, 1.0);
     kaya_tx_set_size_policy(&tx, W_GROUND, KAYA_SIZE_POLICY_REDRAW);
     kaya_tx_set_bleed(&tx, W_GROUND, 1);

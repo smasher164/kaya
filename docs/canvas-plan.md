@@ -492,7 +492,13 @@ Three rules make the mapping well defined:
    `width`/`height` are window properties). A canvas is the first widget
    whose content size is app-decided, and the viewbox supplies it
    without inventing a size property that fourteen other kinds would
-   then have to answer for.
+   then have to answer for. FOR A `redraw` CANVAS TOO, on every backend
+   (the maintainer's N2, 2026-12-03): its natural size is the viewbox the
+   app first declared, never its last raster, so a canvas squeezed and
+   redrawn small asks for its viewbox again when the room comes back. The
+   core carries it with every drawing and each binding declares an empty
+   drawing at the viewbox at creation (docs/traps.md, a redraw canvas's
+   natural size; sizepolicy.steps' squeezed window).
 2. ~~**Stretch to fill, not fit with letterboxing.** Evenly spaced
    things stay evenly spaced.~~ SUPERSEDED 2026-08-26 by §3.2.1: no mode
    stretches non-uniformly any more.
@@ -697,7 +703,7 @@ keeping:
   is reachable and every fit distorts a `fixed` canvas there. This
   scene reaches it: four grown canvases in a 420pt window get about
   100pt each against a 120pt viewbox. `KayaCanvas` is a `GtkWidget`
-  subclass whose natural size is the blit (content is the floor) and
+  subclass whose natural size is the viewbox (rule 1; the blit's before 2026-12-03) and
   whose snapshot draws the blit at that size, centred, clipped —
   tools/check-canvas-blit.py holds both halves and refuses the
   `ContentFit` vocabulary by name.

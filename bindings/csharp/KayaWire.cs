@@ -12,7 +12,7 @@ using System.Text;
 static class KayaWire
 {
     // SpecHash: the protocol fingerprint; the runtime asserts the loaded core agrees.
-    public const ulong SpecHash = 0x5924388addd89793;
+    public const ulong SpecHash = 0xcab6b7180338ab40;
     public const string Version = "0.0.0";
 
     public const uint ValueBool = 1;

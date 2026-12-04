@@ -6066,6 +6066,8 @@ public final class KayaAppTx {
         // guest side remembers it so a redraw in a later handler does not
         // repeat it.
         app.canvasViewboxes[w.id] = viewbox
+        // A canvas is declared at its viewbox, empty, so its natural size is the viewbox before any drawing (docs/traps.md, a redraw canvas's natural size).
+        draw(w) { _ in }
         if let grow { setGrow(w, grow) }
         return w
     }

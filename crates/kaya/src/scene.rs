@@ -1228,6 +1228,9 @@ pub(crate) struct Scene {
     /// means `scale`, which is the mode a guest that declares nothing
     /// gets, so this map holds only the three declared ones.
     canvas_policies: HashMap<WidgetId, u32>,
+    /// Each live canvas's natural size: the viewbox of its FIRST declaration
+    /// (every binding declares a canvas at its viewbox), sent on every raster.
+    canvas_natural: HashMap<WidgetId, (f64, f64)>,
     /// The TRACK layout assigned each canvas, in points, as its backend
     /// last reported it (`kaya_canvas_track`). Absent before the first
     /// report, which is why every raster falls back to the viewbox.
@@ -6872,6 +6875,7 @@ impl Scene {
                     let live = path.is_empty()
                         && self.widgets.get(&widget) == Some(&WidgetKind::Canvas);
                     if live {
+                        self.canvas_natural.entry(widget).or_insert(drawing.viewbox);
                         self.drawings.insert(widget, drawing.clone());
                         self.emit_drawing(widget, &drawing, &mut out);
                         // THE MAILBOX'S RECEIVE HALF (§3.2.1): the ask
@@ -12736,6 +12740,7 @@ impl Scene {
         // an answer nobody can give, and the mailbox would never re-arm.
         self.canvas_policies.retain(|wid, _| !dead.contains(wid));
         self.canvas_tracks.retain(|wid, _| !dead.contains(wid));
+        self.canvas_natural.retain(|wid, _| !dead.contains(wid));
         self.canvas_pending.retain(|wid, _| !dead.contains(wid));
         self.canvas_asked.retain(|wid, _| !dead.contains(wid));
         for site_id in &stamp.when_sites {
@@ -12964,6 +12969,7 @@ impl Scene {
             height: raster.height,
             scale: raster.scale,
             pixels: crate::protocol::Blob::from(raster.pixels),
+            natural: self.canvas_natural.get(&id).copied().unwrap_or(drawing.viewbox),
         });
     }
 

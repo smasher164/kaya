@@ -7,7 +7,7 @@ import * as kaya from "kaya-gui";
 const BOX: kaya.Size = [300, 120];
 
 // The filled canvases' box: wider than the narrow column, narrower than the window.
-const STRIP: kaya.Size = [300, 40];
+const STRIP: kaya.Size = [400, 40];
 
 /** A rectangle at left..right and top..bottom as FRACTIONS of the box. */
 function panel(d: kaya.Draw, box: kaya.Size, left: number, top: number, right: number, bottom: number, paint: kaya.Paint): void {
@@ -26,6 +26,13 @@ function figure(d: kaya.Draw, box: kaya.Size): void {
   panel(d, box, 0.25, 0.0, 0.75, 1.0, "series_fill");
 }
 
+/** A series panel boxed in a quarter inset on every side, so a drawing made
+ * at another track than the one shown reads wrong on either axis. */
+function boxed(d: kaya.Draw, box: kaya.Size): void {
+  panel(d, box, 0.0, 0.0, 1.0, 1.0, "ground");
+  panel(d, box, 0.25, 0.25, 0.75, 0.75, "series_fill");
+}
+
 /** The bar's RIGHT EDGE is the frame number. */
 function bar(d: kaya.Draw, box: kaya.Size, frame: number): void {
   panel(d, box, 0.25, 0.0, 0.35 + 0.1 * frame, 1.0, "axis");
@@ -38,7 +45,7 @@ function frameOf(time: number): number {
 
 const app = new kaya.App();
 
-app.window({ title: "sizepolicy", width: 480, height: 520 }, () => {
+app.window({ title: "sizepolicy", width: 480, height: 640 }, () => {
   kaya.column(() => {
     // SCALE, the default: declared by writing nothing.
     const fit = kaya.canvas(BOX, { grow: 1 });
@@ -75,6 +82,29 @@ app.window({ title: "sizepolicy", width: 480, height: 520 }, () => {
       squeeze.a11yId("squeeze").a11yLabel("Squeezed strip");
       squeeze.draw((d) => {
         figure(d, STRIP);
+      });
+    });
+
+    // GROWN REDRAW, across a row and down the column.
+    kaya.row((liverow) => {
+      liverow.a11yId("liverow");
+      kaya.label("row");
+      kaya.canvas(BOX, { grow: 1, onDraw: boxed }).a11yId("rowgrow").a11yLabel("Row panel");
+    });
+    kaya.canvas(BOX, { grow: 1, onDraw: boxed }).a11yId("colgrow").a11yLabel("Column panel");
+
+    // A REDRAW STRIP and a fixed one of the same box, each in a row: squeezed
+    // and given its room back, the redraw strip returns to its viewbox.
+    kaya.row((stripr) => {
+      stripr.a11yId("stripr");
+      kaya.canvas(STRIP, { onDraw: boxed }).a11yId("strip").a11yLabel("Redrawn strip");
+    });
+    kaya.row((striprefr) => {
+      striprefr.a11yId("striprefr");
+      const stripref = kaya.canvas(STRIP, { fixed: true });
+      stripref.a11yId("stripref").a11yLabel("Fixed strip");
+      stripref.draw((d) => {
+        boxed(d, STRIP);
       });
     });
   });

@@ -13,7 +13,7 @@ public final class SizePolicy {
 
     /** The filled canvases' box: wider than the narrow column, narrower than
      * the window. */
-    private static final KayaApp.Viewbox STRIP = new KayaApp.Viewbox(300.0, 40.0);
+    private static final KayaApp.Viewbox STRIP = new KayaApp.Viewbox(400.0, 40.0);
 
     /** A rectangle at l..r and t..b as FRACTIONS of the box. */
     private static void panel(KayaApp.Draw d, KayaApp.Viewbox box,
@@ -35,6 +35,13 @@ public final class SizePolicy {
         panel(d, box, 0.25, 0.0, 0.75, 1.0, KayaApp.Paint.SERIES_FILL);
     }
 
+    /** A series panel boxed in a quarter inset on every side, so a drawing
+     * made at another track than the one shown reads wrong on either axis. */
+    private static void boxed(KayaApp.Draw d, KayaApp.Viewbox box) {
+        panel(d, box, 0.0, 0.0, 1.0, 1.0, KayaApp.Paint.GROUND);
+        panel(d, box, 0.25, 0.25, 0.75, 0.75, KayaApp.Paint.SERIES_FILL);
+    }
+
     /** The bar whose RIGHT EDGE is the frame number; the scene asserts exact
      * frames. */
     private static void bar(KayaApp.Draw d, KayaApp.Viewbox box, long frame) {
@@ -51,7 +58,7 @@ public final class SizePolicy {
         KayaApp app = new KayaApp();
 
         app.build(tx -> {
-            tx.window(0).title("sizepolicy").size(480.0, 520.0);
+            tx.window(0).title("sizepolicy").size(480.0, 640.0);
 
             tx.mount(tx.column(col -> {
                 // SCALE (the default)
@@ -84,6 +91,28 @@ public final class SizePolicy {
                             .a11yId("squeeze").a11yLabel("Squeezed strip");
                     tx.draw(squeeze, d -> figure(d, STRIP));
                 }).maxWidth(200.0).a11yId("narrow");
+
+                // GROWN REDRAW, across a row and down the column.
+                tx.row(liverow -> {
+                    tx.label("row");
+                    tx.canvas(BOX).grow(1.0).a11yId("rowgrow").a11yLabel("Row panel")
+                            .onDraw((d, size) -> boxed(d, size));
+                }).a11yId("liverow");
+                tx.canvas(BOX).grow(1.0).a11yId("colgrow").a11yLabel("Column panel")
+                        .onDraw((d, size) -> boxed(d, size));
+
+                // A REDRAW STRIP and a fixed one of the same box, each in a
+                // row: squeezed and given its room back, the redraw strip
+                // returns to its viewbox.
+                tx.row(stripr -> {
+                    tx.canvas(STRIP).a11yId("strip").a11yLabel("Redrawn strip")
+                            .onDraw((d, size) -> boxed(d, size));
+                }).a11yId("stripr");
+                tx.row(striprefr -> {
+                    KayaApp.Widget stripref = tx.canvas(STRIP).fixed()
+                            .a11yId("stripref").a11yLabel("Fixed strip");
+                    tx.draw(stripref, d -> boxed(d, STRIP));
+                }).a11yId("striprefr");
             }));
             return null;
         });

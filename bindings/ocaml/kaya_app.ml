@@ -4157,7 +4157,8 @@ let canvas ?grow ?fill ?a11y_id ?a11y_id_bind ?a11y_label ?a11y_label_bind ?help
       Hashtbl.replace tx.app.canvas_draws id f)
     on_tick;
   declare_bleed w bleed;
-  Option.iter (fun body -> emit tx (drawing_record id [] viewbox body)) draw;
+  (* A canvas is declared at its viewbox, empty, so its natural size is the viewbox before any drawing (docs/traps.md, a redraw canvas's natural size). *)
+  emit tx (drawing_record id [] viewbox (Option.value draw ~default:(fun _ -> ())));
   w
 
 (* Re-declare a live canvas's drawing in its declared viewbox. *)

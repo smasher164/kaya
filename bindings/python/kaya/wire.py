@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 from typing import Any, cast
 
 # SPEC_HASH: the protocol fingerprint; the runtime asserts the loaded core agrees.
-SPEC_HASH = 0x5924388addd89793
+SPEC_HASH = 0xcab6b7180338ab40
 VERSION = "0.0.0"
 
 VALUE_BOOL = 1

@@ -17,10 +17,10 @@ Built so far: a `fill` canvas spans its container's cross axis on SwiftUI and
 WinUI as on GTK and Compose (docs/traps.md, a timeline filled across a
 column); a row's align default follows its axis (R4 i) and a column holding a
 crossing row hugs on every backend (R4 ii; docs/traps.md, a hugging column
-holding a crossing row). Open, in this order: Compose's growing redraw canvas drawn at another track, and a redraw
-canvas's natural size is its viewbox on every backend (R5, which also closes
-the GTK canvas squeezed below its viewbox and the filled redraw canvas that
-never starts on SwiftUI); one rule for a video view with no source and a
+holding a crossing row); Compose's grown canvas in a row and a redraw
+canvas's natural size is its viewbox on GTK, Compose and WinUI, every binding
+declaring an empty drawing at the viewbox (R5; docs/traps.md, a redraw
+canvas's natural size). Open, in this order: one rule for a video view with no source and a
 WinUI timecode field that clips its text (R9); the verdict's overflow wall,
 content wider than its viewport fails the leg on every lane (R3).
 

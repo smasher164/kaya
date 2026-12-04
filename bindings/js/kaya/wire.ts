@@ -7,7 +7,7 @@
 // kaya value types.
 
 // SPEC_HASH: the protocol fingerprint; the runtime asserts the loaded core agrees.
-export const SPEC_HASH = 0x5924388addd89793n;
+export const SPEC_HASH = 0xcab6b7180338ab40n;
 export const VERSION = "0.0.0";
 
 export const VALUE_BOOL = 1;

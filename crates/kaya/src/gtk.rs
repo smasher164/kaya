@@ -16188,6 +16188,10 @@ mod canvas_view {
         /// paintable because `gdk_paintable_get_intrinsic_width` is an
         /// integer and a fractional display scale makes this one not.
         size: std::cell::Cell<(f64, f64)>,
+        /// The canvas's NATURAL size in points, the viewbox the core names
+        /// (docs/traps.md, a redraw canvas's natural size): never the last
+        /// blit, or a canvas squeezed and redrawn small stays small.
+        natural: std::cell::Cell<(f64, f64)>,
     }
 
     #[glib::object_subclass]
@@ -16215,7 +16219,10 @@ mod canvas_view {
             orientation: gtk4::Orientation,
             _for_size: i32,
         ) -> (i32, i32, i32, i32) {
-            let (w, h) = self.size.get();
+            let (w, h) = match self.natural.get() {
+                (nw, nh) if nw > 0.0 && nh > 0.0 => (nw, nh),
+                _ => self.size.get(),
+            };
             let natural = if orientation == gtk4::Orientation::Horizontal { w } else { h };
             (0, natural.ceil().max(0.0) as i32, -1, -1)
         }
@@ -16257,6 +16264,12 @@ mod canvas_view {
     }
 
     impl KayaCanvas {
+        /// The points the last blit covers, and the natural size, for the ink
+        /// read's diagnostic line.
+        pub fn blit_and_natural(&self) -> ((f64, f64), (f64, f64)) {
+            (self.imp().size.get(), self.imp().natural.get())
+        }
+
         /// The blit and the points it covers. `None` is PRESENT AND EMPTY,
         /// never absent — the image arm's rule verbatim
         /// (tools/check-empty-child.py).
@@ -16265,7 +16278,11 @@ mod canvas_view {
             paintable: Option<&gtk4::gdk::Paintable>,
             width: f64,
             height: f64,
+            natural: (f64, f64),
         ) {
+            if self.imp().natural.replace(natural) != natural {
+                self.queue_resize();
+            }
             self.imp().paintable.replace(paintable.cloned());
             let size = if paintable.is_some() { (width, height) } else { (0.0, 0.0) };
             if self.imp().size.replace(size) != size {
@@ -16284,11 +16301,11 @@ use canvas_view::KayaCanvas;
 /// so this arm swizzles nothing. THE SIZE IS WHERE THE SCALE GOES (§5 rule
 /// 2): a `GdkTexture` carries none, so a 2x raster handed over by its pixel
 /// count would ask layout for twice the viewbox.
-fn set_drawing(canvas: &KayaCanvas, width: u32, height: u32, scale: f64, pixels: &[u8]) {
+fn set_drawing(canvas: &KayaCanvas, width: u32, height: u32, scale: f64, pixels: &[u8], natural: (f64, f64)) {
     let stride = width as usize * 4;
     let want = stride * height as usize;
     if width == 0 || height == 0 || !scale.is_finite() || scale <= 0.0 || pixels.len() < want {
-        canvas.set_blit(None, 0.0, 0.0);
+        canvas.set_blit(None, 0.0, 0.0, natural);
         return;
     }
     let bytes = glib::Bytes::from(&pixels[..want]);
@@ -16301,7 +16318,7 @@ fn set_drawing(canvas: &KayaCanvas, width: u32, height: u32, scale: f64, pixels:
     );
     let (lw, lh) = (f64::from(width) / scale, f64::from(height) / scale);
     use gtk4::prelude::Cast;
-    canvas.set_blit(Some(texture.upcast_ref::<gtk4::gdk::Paintable>()), lw, lh);
+    canvas.set_blit(Some(texture.upcast_ref::<gtk4::gdk::Paintable>()), lw, lh, natural);
 }
 
 fn apply(core: &mut CoreState, op: ApplyOp) {
@@ -18478,9 +18495,9 @@ fn apply(core: &mut CoreState, op: ApplyOp) {
             // `selection_bounds()` normalizes; the marks keep the direction.
             buffer.select_range(&stop, &start);
         }
-        ApplyOp::SetDrawing { id, width, height, scale, pixels } => {
+        ApplyOp::SetDrawing { id, width, height, scale, pixels, natural } => {
             if let Some(NativeWidget::Canvas(canvas)) = core.widgets.get(&id) {
-                set_drawing(&canvas.clone(), width, height, scale, &pixels.0);
+                set_drawing(&canvas.clone(), width, height, scale, &pixels.0, natural);
             }
         }
         ApplyOp::SetColumnHeaders { id, sorted, direction, titles, tag } => {
@@ -31120,9 +31137,17 @@ impl crate::harness::Stage for GtkStage {
             let Some(renderer) = native.renderer() else {
                 return "<this toplevel has no GSK renderer, so nothing is drawn yet>".to_owned();
             };
+            // THE PAINTABLE COVERS THE TOPLEVEL'S BOUNDS, not its allocation:
+            // an x11 window's are 5 px wider on each side, and snapshotted at
+            // the allocation the picture was scaled under every probe
+            // (docs/traps.md, the GTK ink read scaled by the window's margin).
             let paintable = gtk4::WidgetPaintable::new(Some(&root));
             let snapshot = gtk4::Snapshot::new();
-            let (rw, rh) = (f64::from(root.width()), f64::from(root.height()));
+            let Some(painted) = root.compute_bounds(&root) else {
+                return "<the toplevel has no bounds of its own>".to_owned();
+            };
+            let (ox, oy) = (f64::from(painted.x()), f64::from(painted.y()));
+            let (rw, rh) = (f64::from(painted.width()), f64::from(painted.height()));
             paintable.snapshot(&snapshot, rw, rh);
             let Some(node) = snapshot.to_node() else {
                 return format!("<the toplevel snapshotted to nothing at {rw}x{rh}>");
@@ -31138,10 +31163,20 @@ impl crate::harness::Stage for GtkStage {
                 return format!("<the toplevel rendered to {tw}x{th} pixels for {rw}x{rh}>");
             }
             let (sx, sy) = (f64::from(tw) / rw, f64::from(th) / rh);
+            let painted = format!("painted from {ox},{oy}, allocation {}x{}", root.width(), root.height());
             // The geometry a wrong ink is read against (a squeezed canvas
-            // letterboxes its drawing, so a probe lands elsewhere in it).
+            // letterboxes its drawing, so a probe lands elsewhere in it), the
+            // blit's own size and the painted origin (docs/traps.md, a redraw
+            // canvas's natural size).
+            let blit = picture.downcast_ref::<KayaCanvas>().map_or_else(
+                || "not a canvas".to_owned(),
+                |c| {
+                    let ((bw, bh), (nw, nh)) = c.blit_and_natural();
+                    format!("blit {bw}x{bh}, natural {nw}x{nh}")
+                },
+            );
             eprintln!(
-                "KAYA_DIAG canvas_ink {:?}#{}: {}x{} at {},{} in a {rw}x{rh} toplevel, {tw}x{th} pixels",
+                "KAYA_DIAG canvas_ink {:?}#{}: {}x{} at {},{} in a {rw}x{rh} toplevel, {tw}x{th} pixels; {blit}; {painted}",
                 target.kind,
                 target.index,
                 bounds.width(),
@@ -31155,9 +31190,9 @@ impl crate::harness::Stage for GtkStage {
             let samples = wanted
                 .iter()
                 .map(|(px, py)| {
-                    let x = ((f64::from(bounds.x()) + f64::from(bounds.width()) * px / 100.0) * sx)
+                    let x = ((f64::from(bounds.x()) - ox + f64::from(bounds.width()) * px / 100.0) * sx)
                         as i32;
-                    let y = ((f64::from(bounds.y()) + f64::from(bounds.height()) * py / 100.0) * sy)
+                    let y = ((f64::from(bounds.y()) - oy + f64::from(bounds.height()) * py / 100.0) * sy)
                         as i32;
                     let x = x.clamp(0, tw - 1) as usize;
                     let y = y.clamp(0, th - 1) as usize;

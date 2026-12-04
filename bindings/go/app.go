@@ -3199,6 +3199,8 @@ func (tx *Tx) Canvas(vb Viewbox) Widget {
 	// The viewbox rides the DRAWING on the wire, not a prop; the guest
 	// side remembers it so a redraw in a later handler need not repeat it.
 	tx.app.canvasViewboxes[w.id] = vb
+	// A canvas is declared at its viewbox, empty, so its natural size is the viewbox before any drawing (docs/traps.md, a redraw canvas's natural size).
+	tx.Draw(w, func(*Draw) {})
 	return w
 }
 

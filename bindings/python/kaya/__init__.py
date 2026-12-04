@@ -7070,6 +7070,9 @@ def canvas(viewbox: tuple[float, float], *, grow: float | None = None,
     w, h = viewbox
     handle = _widget(wire.KIND_CANVAS)
     _canvas_viewboxes[handle.id] = (float(w), float(h))
+    # A canvas is declared at its viewbox, empty, so its natural size is the viewbox before any drawing (docs/traps.md, a redraw canvas's natural size).
+    with handle.draw():
+        pass
     _set_grow(handle, grow)
     _size_policy(handle, fixed, on_draw, on_tick)
     _bleed(handle, bleed)
