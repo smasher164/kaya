@@ -2149,6 +2149,9 @@ def second_act(udid, bundle_id, name, scene, env, act_one_out, log):
     return line.startswith("KAYA_SELFTEST: OK")
 
 
+LEG_LAUNCH_WALL_S = 120
+
+
 def run_swiftui_on(udid, slot, app, bundle_id, name, selftest, scene,
                    extra="", cut="", keep="", drops=(),
                    appearance="", log=None):
@@ -2285,11 +2288,19 @@ def run_swiftui_on(udid, slot, app, bundle_id, name, selftest, scene,
         out = act_one_resume(udid, bundle_id, name, env, log)
     else:
         got = subprocess.run(
-            ["timeout", "120", "xcrun", "simctl", "launch", "--console-pty",
-             udid, bundle_id],
+            ["timeout", str(LEG_LAUNCH_WALL_S),
+             "xcrun", "simctl", "launch", "--console-pty", udid, bundle_id],
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
             check=False, **TEXT)
         out = got.stdout
+        if got.returncode == 124:
+            steps = [line for line in out.splitlines()
+                     if line.startswith("KAYA_HARNESS: +")]
+            last = steps[-1] if steps else "none (the harness printed no step)"
+            print(f"run-sim: {name} reached the leg's {LEG_LAUNCH_WALL_S}s launch "
+                  f"wall: `timeout` ended the app {time.time() - launched_at:.0f}s "
+                  f"after its launch, with no verdict; its last step was {last}",
+                  file=log)
     stacks_stop.set()
     stacks.join()
     if watcher is not None:

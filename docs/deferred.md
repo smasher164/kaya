@@ -9,7 +9,7 @@ Landed history lives in git; this file only carries what is still open.
 scroll/nav breadth, matrix-speed, and backend-roster sagas landed and
 moved to git history; their traps live in docs/traps.md.)
 
-## ~~BUILD — the Aurora Cut review's kaya fixes (the maintainer's rulings of 2026-12-03, R3, R4, R5 and R9)~~ COMPLETE 2026-12-04 (7ddbb09b, 2f29ad81, 49252f56, 24da24d5, 433db524, b9d4a84b, cbf54bab and the WinUI wall's commit after them): F1, R4, R5, R9 and the overflow wall (R3) built on all five backends; the WinUI wall's first full lane found richtext's button row too wide for its window (the row wraps now) and one portfolio sighting whose cause is unread (docs/traps.md, content wider than its viewport).
+## ~~BUILD — the Aurora Cut review's kaya fixes (the maintainer's rulings of 2026-12-03, R3, R4, R5 and R9)~~ COMPLETE 2026-12-04 (7ddbb09b, 2f29ad81, 49252f56, 24da24d5, 433db524, b9d4a84b, cbf54bab and the WinUI wall's commit after them): F1, R4, R5, R9 and the overflow wall (R3) built on all five backends; the WinUI wall's first full lane found richtext's button row too wide for its window (the row wraps now) and portfolio's ledger squeezed after its fold, a WinUI table answering its last stamp as its natural width, fixed in 86796ba4 (docs/traps.md, content wider than its viewport; a WinUI table's natural width is its last stamp).
 
 KEY: overflow wall, Stage::overflow, content wider than its viewport, row align follows axis, align default, kayaHugCross, column holding a crossing row, growing redraw canvas, natural size is its viewbox, GTK squeezed canvas, sourceless video view, timecode number field width, filled canvas.
 The layout review of Aurora Cut found kaya defects under the app's layout.
@@ -31,6 +31,18 @@ Compose and GTK, with a canvas's minimum 0 on SwiftUI and Compose
 the window ground), which first ran once the warm-up's DisplaySwitch was
 called directly instead of through Start-Process (docs/traps.md, the UTM
 entry).
+
+## GAP — iOS editor-go rides the leg's 120s launch wall (docs/traps.md, iOS editor-go rides the leg's 120s launch wall; 2026-12-04)
+
+KEY: editor-go, launch wall, timeout 120, LEG_LAUNCH_WALL_S, LocalStorage file provider, not settled.
+The final matrix at 86796ba4 was green but for iOS editor-go, ended by
+run-sim's `timeout 120` at its 118th second after a 44s `choose` behind an
+unsettled LocalStorage provider; it has failed the same way at 170 to 174s
+before. run-sim now names the wall when it fires. Open, a choice for the
+maintainer: a longer wall for legs with provider steps (LEG_LAUNCH_WALL_S,
+with the driver's 100s deadline beside it), an editor scene split in two, or
+the provider's stall itself. Recommendation: split the scene, since editor-go
+passes at 56 to 119s with no stall and its length alone leaves no margin.
 
 ## GAP — WinUI keeps the old picture when a paused player is newly shown by its video view (Aurora Cut's program monitor, 2026-11-22)
 

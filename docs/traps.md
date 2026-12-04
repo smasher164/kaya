@@ -22483,6 +22483,24 @@ and the next layout stamps it at the width it is given: the same read gives
 Held by the winui test `a_row_measures_its_tables_at_their_floors`, which
 the guest's unit-test phase runs on every deploy-win.
 
+## iOS editor-go rides the leg's 120s launch wall (measured 2026-12-04)
+
+run-sim launches every iOS leg as `timeout 120 xcrun simctl launch
+--console-pty`, and the guest's own verdict is the only sentence a leg
+prints. In the final matrix at 86796ba4, editor-go failed after 170s with no
+failed step: the harness's last line was `expect_documents "draft|notes"` at
++118s, the device showed the home screen, and runningboard recorded the app
+ending by SIGTERM. The `choose` verb had waited 44s for the LocalStorage file
+provider ("not settled after 41s", errors 657) and each font dialog took
+about 5s. editor-go's recent runs read 56, 96, 98 and 119s passing and 170 or
+174s failing, so the leg rides the wall whenever the provider stalls; it is
+not a fault of the steps it was killed in. The bundle said none of this, so
+run-sim now prints "<leg> reached the leg's 120s launch wall: `timeout` ended
+the app Ns after its launch, with no verdict; its last step was ..." on
+`timeout`'s exit 124 (made to print with the wall cut to 12s and to 2s).
+Whether the fix is a longer wall for legs with provider steps, a shorter
+editor scene, or a provider that settles, is open (docs/deferred.md).
+
 ## A click on a row the step before it creates (measured 2026-12-04)
 
 mac cut_trim-rust-swiftui, in the final matrix at 23410690: `click
