@@ -9,6 +9,9 @@ static class SizepolicyScene
     // `scale` and `fixed` disagree about.
     static readonly Viewbox Box = new Viewbox(300.0, 120.0);
 
+    // The filled canvases' box: wider than the narrow column, narrower than the window.
+    static readonly Viewbox Strip = new Viewbox(300.0, 40.0);
+
     /// A rectangle at l..r and t..b as FRACTIONS of the box.
     static void Panel(
         Draw d, Viewbox box, double l, double t, double r, double b, Paint paint)
@@ -49,7 +52,7 @@ static class SizepolicyScene
 
         app.Build(tx =>
         {
-            tx.Window(title: "sizepolicy", width: 480, height: 420);
+            tx.Window(title: "sizepolicy", width: 480, height: 520);
 
             tx.Mount(tx.Column(root =>
             {
@@ -76,6 +79,25 @@ static class SizepolicyScene
                     .OnTick((d, size, time) => Bar(d, size, FrameOf(time)));
                 tx.SetA11yId(clock, "clock");
                 tx.SetA11yLabel(clock, "Animated bar");
+
+                // FILL: the track is the column's breadth, wider or narrower
+                // than the viewbox.
+                var span = tx.Canvas(Strip);
+                tx.Draw(span, d => Figure(d, Strip));
+                tx.SetFill(span, true);
+                tx.SetA11yId(span, "span");
+                tx.SetA11yLabel(span, "Spanning strip");
+                var narrow = tx.Column(narrow =>
+                {
+                    var squeeze = tx.Canvas(Strip);
+                    tx.Draw(squeeze, d => Figure(d, Strip));
+                    tx.SetFill(squeeze, true);
+                    tx.SetA11yId(squeeze, "squeeze");
+                    tx.SetA11yLabel(squeeze, "Squeezed strip");
+                    return narrow;
+                });
+                tx.SetMaxWidth(narrow, 200);
+                tx.SetA11yId(narrow, "narrow");
                 return root;
             }));
         });

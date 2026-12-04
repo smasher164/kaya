@@ -11,6 +11,10 @@ public final class SizePolicy {
      * {@code scale} and {@code fixed} disagree about. */
     private static final KayaApp.Viewbox BOX = new KayaApp.Viewbox(300.0, 120.0);
 
+    /** The filled canvases' box: wider than the narrow column, narrower than
+     * the window. */
+    private static final KayaApp.Viewbox STRIP = new KayaApp.Viewbox(300.0, 40.0);
+
     /** A rectangle at l..r and t..b as FRACTIONS of the box. */
     private static void panel(KayaApp.Draw d, KayaApp.Viewbox box,
             double l, double t, double r, double b, KayaApp.Paint paint) {
@@ -47,7 +51,7 @@ public final class SizePolicy {
         KayaApp app = new KayaApp();
 
         app.build(tx -> {
-            tx.window(0).title("sizepolicy").size(480.0, 420.0);
+            tx.window(0).title("sizepolicy").size(480.0, 520.0);
 
             tx.mount(tx.column(col -> {
                 // SCALE (the default)
@@ -69,6 +73,17 @@ public final class SizePolicy {
                 tx.canvas(BOX).grow(1.0)
                         .a11yId("clock").a11yLabel("Animated bar")
                         .onTick((d, size, time) -> bar(d, size, frameOf(time)));
+
+                // FILL: the track is the column's breadth, wider or narrower
+                // than the viewbox.
+                KayaApp.Widget span = tx.canvas(STRIP).fill(true)
+                        .a11yId("span").a11yLabel("Spanning strip");
+                tx.draw(span, d -> figure(d, STRIP));
+                tx.column(narrow -> {
+                    KayaApp.Widget squeeze = tx.canvas(STRIP).fill(true)
+                            .a11yId("squeeze").a11yLabel("Squeezed strip");
+                    tx.draw(squeeze, d -> figure(d, STRIP));
+                }).maxWidth(200.0).a11yId("narrow");
             }));
             return null;
         });

@@ -20315,6 +20315,16 @@ func kayaBreadthShortfall(_ spec: Substring) -> String? {
             return "no scroll viewport recorded"
         }
         breadth = widget.scrollViewportW
+    } else if widget.kind == kindCanvas {
+        // A canvas's breadth is its TRACK, never its cell: the cell's fill
+        // frame spanned a 640 pt blit in a 1148 pt column.
+        guard let track = MainActor.assumeIsolated({ kayaCanvasFrames[widget.id] }), let vertical = kayaContainerAxis[parent.id] else {
+            return "no canvas track recorded"
+        }
+        breadth = Double(vertical ? track.width : track.height)
+        if breadth > inner + 2 {
+            return "runs \(Int((breadth - inner).rounded()))pt past its parent's \(Int(inner.rounded()))pt breadth"
+        }
     } else {
         guard let rect = kayaCrossRects[widget.id] else {
             return "no cross box recorded — not a flex child"
@@ -25223,7 +25233,7 @@ private struct KayaGroupedSections: View {
         // row. tools/check-table-card.py holds both.
         let body = VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(nodes.enumerated()), id: \.element.id) { i, child in
-                KayaRender(node: child, flexVertical: true, flexStretch: true)
+                KayaRender(node: child, flexVertical: true, flexStretch: true, cardRow: true)
                     .environment(
                         \.kayaGroupedButtonRow, nodes.count == 1 && child.kind == kindButton)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -32564,6 +32574,9 @@ struct KayaRender: View {
     /// A grid's cell: a container fills the cell both ways, its surface with it
     /// (docs/media-player-plan.md M16 (1)).
     var gridCell = false
+    /// A grouped card's row: its stretch is the card's, not an align the app
+    /// chose, so a canvas keeps its natural width there.
+    var cardRow = false
     /// Grouped section header/footer dress (KayaGroupedSections.kayaBare).
     @Environment(\.kayaGroupedSectionText) private var kayaGroupedSectionText
     @Environment(\.kayaGroupedButtonRow) private var kayaGroupedButtonRow
@@ -33441,6 +33454,15 @@ struct KayaRender: View {
             // density they were drawn at, interpreting no draw op. STRICTLY 1:1,
             // NEVER STRETCHED (§3.2.1, tools/check-canvas-blit.py), and PRESENT
             // AND EMPTY when undeclared (tools/check-empty-child.py).
+            // THE TRACK IS WHAT A GROWER IS OFFERED, and the reader sits
+            // OUTSIDE the box that claims it: `.background` measures the view it
+            // decorates, so on the bare image it would report the BUFFER's size
+            // and the size policy could never do anything.
+            // docs/traps.md, the grown canvas that could not shrink. A `fill`
+            // canvas claims its container's cross axis the same way, inside the
+            // reader (docs/traps.md, a timeline filled across a column).
+            let spanW = node.grow > 0 || (flexVertical == true && (node.fill ?? (flexStretch && !cardRow)))
+            let spanH = node.grow > 0 || (flexVertical == false && (node.fill ?? (flexStretch && !cardRow)))
             Group {
                 if let buffer = node.drawing {
                     #if os(macOS)
@@ -33459,16 +33481,11 @@ struct KayaRender: View {
                     Color.clear.frame(width: 0, height: 0)
                 }
             }
-            // THE TRACK IS WHAT A GROWER IS OFFERED, and the reader sits
-            // OUTSIDE the box that claims it: `.background` measures the view it
-            // decorates, so on the bare image it would report the BUFFER's size
-            // and the size policy could never do anything.
-            // docs/traps.md, the grown canvas that could not shrink.
             .frame(
-                minWidth: node.grow > 0 ? 0 : nil,
-                maxWidth: node.grow > 0 ? .infinity : nil,
-                minHeight: node.grow > 0 ? 0 : nil,
-                maxHeight: node.grow > 0 ? .infinity : nil)
+                minWidth: spanW ? 0 : nil,
+                maxWidth: spanW ? .infinity : nil,
+                minHeight: spanH ? 0 : nil,
+                maxHeight: spanH ? .infinity : nil)
             .clipped()
             .background(KayaCanvasReader(id: node.id))
             .background(kayaHarnessDrivesFrames ? nil : KayaCanvasTicker())

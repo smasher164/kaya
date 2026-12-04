@@ -8,6 +8,8 @@ KayaApp.run { app in
     /// The declared box of the two CONSTANT-mode canvases: the one number `scale`
     /// and `fixed` disagree about.
     let box = KayaViewbox(300.0, 120.0)
+    // The filled canvases' box: wider than the narrow column, narrower than the window.
+    let strip = KayaViewbox(300.0, 40.0)
 
     /// A rectangle at `l..r` and `t..b` as FRACTIONS of the box.
     func panel(
@@ -46,7 +48,7 @@ KayaApp.run { app in
     }
 
     app.build { tx in
-        tx.window(title: "sizepolicy", width: 480, height: 420)
+        tx.window(title: "sizepolicy", width: 480, height: 520)
         let root = tx.column { root in
             // SCALE (the default)
             let fit = tx.canvas(box, grow: 1.0)
@@ -71,6 +73,24 @@ KayaApp.run { app in
             tx.setA11yId(clock, "clock")
             tx.setA11yLabel(clock, "Animated bar")
             clock.onTick { d, size, time in bar(d, size, frameOf(time)) }
+
+            // FILL: the track is the column's breadth, wider or narrower than
+            // the viewbox.
+            let span = tx.canvas(strip)
+            tx.setFill(span, true)
+            tx.setA11yId(span, "span")
+            tx.setA11yLabel(span, "Spanning strip")
+            tx.draw(span) { d in figure(d, strip) }
+            let narrow = tx.column { narrow in
+                let squeeze = tx.canvas(strip)
+                tx.setFill(squeeze, true)
+                tx.setA11yId(squeeze, "squeeze")
+                tx.setA11yLabel(squeeze, "Squeezed strip")
+                tx.draw(squeeze) { d in figure(d, strip) }
+                return narrow
+            }
+            tx.setMaxWidth(narrow, 200)
+            tx.setA11yId(narrow, "narrow")
             return root
         }
         tx.mount(root)

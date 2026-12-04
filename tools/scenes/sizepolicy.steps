@@ -46,6 +46,17 @@ frame 2
 expect_drawing canvas@clock "6/25,0,65,100"
 expect_raster canvas@clock "track"
 #
+# --- fill -------------------------------------------------------------
+# A filled canvas's track is its column's breadth, whether the column is
+# wider than the viewbox (the window) or narrower (column@narrow, 200 of a
+# 300 viewbox): docs/traps.md, a timeline filled across a column.
+expect_breadth canvas@span
+expect_raster canvas@span "track"
+expect_ink canvas@span "50,50 = light D2E3F7 dark 212A35"
+expect_breadth canvas@squeeze
+expect_raster canvas@squeeze "track"
+expect_ink canvas@squeeze "50,50 = light D2E3F7 dark 212A35"
+#
 # NO `expect_ax` HERE, structurally: a canvas being an image to an
 # assistive client is canvas.steps' assertion (§9), on the scene wired
 # through the linux a11y bus leg.

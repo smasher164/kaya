@@ -6,6 +6,9 @@ import * as kaya from "kaya-gui";
 // The declared box of the two CONSTANT-mode canvases.
 const BOX: kaya.Size = [300, 120];
 
+// The filled canvases' box: wider than the narrow column, narrower than the window.
+const STRIP: kaya.Size = [300, 40];
+
 /** A rectangle at left..right and top..bottom as FRACTIONS of the box. */
 function panel(d: kaya.Draw, box: kaya.Size, left: number, top: number, right: number, bottom: number, paint: kaya.Paint): void {
   const [w, h] = box;
@@ -35,7 +38,7 @@ function frameOf(time: number): number {
 
 const app = new kaya.App();
 
-app.window({ title: "sizepolicy", width: 480, height: 420 }, () => {
+app.window({ title: "sizepolicy", width: 480, height: 520 }, () => {
   kaya.column(() => {
     // SCALE, the default: declared by writing nothing.
     const fit = kaya.canvas(BOX, { grow: 1 });
@@ -58,6 +61,22 @@ app.window({ title: "sizepolicy", width: 480, height: 420 }, () => {
     // TICK: once a frame, at the time the platform supplied.
     const clock = kaya.canvas(BOX, { grow: 1, onTick: (d, size, time) => bar(d, size, frameOf(time)) });
     clock.a11yId("clock").a11yLabel("Animated bar");
+
+    // FILL: the track is the column's breadth, wider or narrower than the
+    // viewbox.
+    const span = kaya.canvas(STRIP).fill(true);
+    span.a11yId("span").a11yLabel("Spanning strip");
+    span.draw((d) => {
+      figure(d, STRIP);
+    });
+    kaya.column((narrow) => {
+      narrow.maxWidth(200).a11yId("narrow");
+      const squeeze = kaya.canvas(STRIP).fill(true);
+      squeeze.a11yId("squeeze").a11yLabel("Squeezed strip");
+      squeeze.draw((d) => {
+        figure(d, STRIP);
+      });
+    });
   });
 });
 

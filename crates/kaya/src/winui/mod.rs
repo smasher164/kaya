@@ -1972,18 +1972,38 @@ fn report_presentation_now() {
 /// A GROWN CANVAS'S TRACK IS ITS LAYOUT SLOT, never its arranged box:
 /// `set_drawing` gives the Image an explicit size from the BUFFER, a HARD
 /// constraint in XAML, so `ActualWidth` would answer the raster's own size.
-/// AN UNGROWN CANVAS IS ITS OWN BOX — its track IS its viewbox, where the
-/// slot would answer the whole COLUMN's width instead.
+/// AN UNGROWN CANVAS IS ITS OWN BOX on an axis it is not stretched across.
 fn canvas_track_of(core: &CoreState, id: WidgetId, image: &Image) -> Option<(f64, f64)> {
     let element: FrameworkElement = windows_core::Interface::cast(image).ok()?;
+    let slot = LayoutInformation::GetLayoutSlot(&element).ok()?;
+    // A BLED CANVAS IS DRAWN PAST ITS SLOT by its negative margins
+    // (refresh_bleeds), which the slot still counts.
+    let m = element.Margin().ok()?;
+    let slot = (f64::from(slot.Width) - m.Left - m.Right, f64::from(slot.Height) - m.Top - m.Bottom);
     if core.grow.get(&id).copied().unwrap_or(0.0) > 0.0 {
-        let slot = LayoutInformation::GetLayoutSlot(&element).ok()?;
-        // A BLED CANVAS IS DRAWN PAST ITS SLOT by its negative margins
-        // (refresh_bleeds), which the slot still counts.
-        let m = element.Margin().ok()?;
-        return Some((f64::from(slot.Width) - m.Left - m.Right, f64::from(slot.Height) - m.Top - m.Bottom));
+        return Some(slot);
     }
-    Some((element.ActualWidth().ok()?, element.ActualHeight().ok()?))
+    // A STRETCHED AXIS IS THE SLOT'S: `fill` stamps the cross axis Stretch, and
+    // an Auto main track's slot is the canvas's own size (docs/traps.md, a
+    // timeline filled across a column).
+    use bindings::Microsoft::UI::Xaml::{HorizontalAlignment, VerticalAlignment};
+    let flex = element.Parent().ok().and_then(|p| p.cast::<Grid>().ok()).is_some_and(|parent| {
+        core.columns.iter().any(|g| g == &parent) || core.rows.iter().any(|g| g == &parent)
+    });
+    if !flex {
+        return Some((element.ActualWidth().ok()?, element.ActualHeight().ok()?));
+    }
+    let width = if element.HorizontalAlignment().ok()? == HorizontalAlignment::Stretch {
+        slot.0
+    } else {
+        element.ActualWidth().ok()?
+    };
+    let height = if element.VerticalAlignment().ok()? == VerticalAlignment::Stretch {
+        slot.1
+    } else {
+        element.ActualHeight().ok()?
+    };
+    Some((width, height))
 }
 
 /// Every live canvas's track, reported to the core. A report that changes
@@ -30512,7 +30532,16 @@ impl crate::harness::Stage for WinUiStage {
             if inner <= 0.0 {
                 return Ok("no container layout recorded".to_owned());
             }
-            Ok(if breadth >= inner - 2.0 {
+            // A canvas wider than its column is drawn past it: its breadth is
+            // held from both sides.
+            let canvas = t.kind == crate::harness::TargetKind::Canvas;
+            Ok(if canvas && breadth > inner + 2.0 {
+                format!(
+                    "runs {}dip past its parent's {}dip breadth",
+                    (breadth - inner).round() as i64,
+                    inner.round() as i64
+                )
+            } else if breadth >= inner - 2.0 {
                 String::new()
             } else {
                 format!(

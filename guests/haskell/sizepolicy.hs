@@ -10,6 +10,11 @@ import KayaApp
 box :: Viewbox
 box = Viewbox 300 120
 
+-- The filled canvases' box: wider than the narrow column, narrower than the
+-- window.
+strip :: Viewbox
+strip = Viewbox 300 40
+
 -- A rectangle at l..r and t..b as FRACTIONS of the box.
 panel :: Viewbox -> Double -> Double -> Double -> Double -> Paint -> [DrawOp]
 panel (Viewbox w h) l t r b paint =
@@ -38,7 +43,7 @@ frameOf time = max 0 (round (time * 60))
 main :: IO ()
 main = kayaMain $ \app -> do
   (live, clock) <- buildTx app $ do
-    window primary [WTitle "sizepolicy", WSize 480 420]
+    window primary [WTitle "sizepolicy", WSize 480 520]
     -- SCALE (the default)
     fit <- canvas box (figure box) [Grow 1, A11yId "fit", A11yLabel "Scaled panel"]
     -- FIXED
@@ -47,8 +52,14 @@ main = kayaMain $ \app -> do
     -- REDRAW and TICK declare NO drawing here: the function is the drawing.
     live <- canvas box [] [Grow 1, A11yId "live", A11yLabel "Redrawn panel"]
     clock <- canvas box [] [Grow 1, A11yId "clock", A11yLabel "Animated bar"]
-    root <- column [pure fit, pure mark, pure live, pure clock]
+    -- FILL: the track is the column's breadth, wider or narrower than the
+    -- viewbox.
+    wide <- canvas strip (figure strip) [Fill True, A11yId "span", A11yLabel "Spanning strip"]
+    squeeze <- canvas strip (figure strip) [Fill True, A11yId "squeeze", A11yLabel "Squeezed strip"]
+    narrow <- column [MaxWidth 200, A11yId "narrow"] [pure squeeze]
+    root <- column [pure fit, pure mark, pure live, pure clock, pure wide, pure narrow]
     mount root
     return (live, clock)
   onDraw app live figure
   onTick app clock (\size time -> bar size (frameOf time))
+

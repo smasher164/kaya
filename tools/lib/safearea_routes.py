@@ -460,8 +460,10 @@ CALLS = [
     # docs/traps.md, the grown canvas that could not shrink: with no minimum
     # the frame keeps its last blit's size in a smaller offer.
     (SWIFT, "a grown canvas takes its offer below its last blit",
-     ".frame(\n minWidth: node.grow > 0 ? 0 : nil,\n maxWidth: node.grow > 0 ? .infinity : nil,\n"
-     " minHeight: node.grow > 0 ? 0 : nil,\n maxHeight: node.grow > 0 ? .infinity : nil)\n .clipped()\n"
+     "let spanW = node.grow > 0 ||"),
+    (SWIFT, "a grown or filled canvas is framed inside its reader",
+     ".frame(\n minWidth: spanW ? 0 : nil,\n maxWidth: spanW ? .infinity : nil,\n"
+     " minHeight: spanH ? 0 : nil,\n maxHeight: spanH ? .infinity : nil)\n .clipped()\n"
      " .background(KayaCanvasReader(id: node.id))"),
     (SWIFT, "a bled video view is drawn through the bleed",
      ".accessibilityAction(named: actions[1].0, actions[1].1)\n .modifier(KayaBleedIfAsked(node: node))"),
@@ -599,9 +601,9 @@ def run(g):
          r"let answer = subviews\.first\?\.sizeThatFits\(grown\) \?\? \.zero\n\s+return CGSize\(width: max\(0, answer\.width - dx\), height: max\(0, answer\.height - dy\)\)",
          "return subviews.first?.sizeThatFits(proposal) ?? .zero", "the bleed's slot names sizeThatFits(proposal)"),
         ("a grown canvas that keeps its last blit's size", SWIFT,
-         r"\n\s+minWidth: node\.grow > 0 \? 0 : nil,(\n\s+maxWidth: node\.grow > 0 \? \.infinity : nil,)"
-         r"\n\s+minHeight: node\.grow > 0 \? 0 : nil,",
-         r"\1", "a grown canvas takes its offer below its last blit"),
+         r"\n\s+minWidth: spanW \? 0 : nil,(\n\s+maxWidth: spanW \? \.infinity : nil,)"
+         r"\n\s+minHeight: spanH \? 0 : nil,",
+         r"\1", "a grown or filled canvas is framed inside its reader"),
         ("touching through a padded container", SWIFT, r"kayaFilledInset\(parent\) == 0", "true",
          "the touching sides lacks kayaFilledInset(parent) == 0"),
         ("expect_safe blind to a runaway", SWIFT, r'return \(nil, "\\\(spec\) runs past the window\'s edge: \\\(facts\)"\)',

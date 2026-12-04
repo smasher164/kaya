@@ -11,6 +11,9 @@ import (
 // The declared box of the two CONSTANT-mode canvases.
 var box = kaya.Viewbox{W: 300, H: 120}
 
+// The filled canvases' box: wider than the narrow column, narrower than the window.
+var strip = kaya.Viewbox{W: 300, H: 40}
+
 // A rectangle at l..r and t..b as FRACTIONS of the box.
 func panel(d *kaya.Draw, box kaya.Viewbox, l, t, r, b float64, paint kaya.Paint) {
 	w, h := box.W, box.H
@@ -47,7 +50,7 @@ func App() *kaya.App {
 	app := kaya.NewApp()
 
 	app.Build(func(tx *kaya.Tx) {
-		tx.Window(0).Title("sizepolicy").Size(480, 420)
+		tx.Window(0).Title("sizepolicy").Size(480, 520)
 
 		tx.Mount(tx.Column(func() {
 			// SCALE, the default: declared by writing nothing.
@@ -67,6 +70,15 @@ func App() *kaya.App {
 				OnTick(func(d *kaya.Draw, size kaya.Viewbox, time float64) {
 					bar(d, size, frameOf(time))
 				})
+
+			// FILL: the track is the column's breadth, wider or narrower
+			// than the viewbox.
+			span := tx.Canvas(strip).Fill(true).A11yID("span").A11yLabel("Spanning strip")
+			tx.Draw(span, func(d *kaya.Draw) { figure(d, strip) })
+			tx.Column(func() {
+				squeeze := tx.Canvas(strip).Fill(true).A11yID("squeeze").A11yLabel("Squeezed strip")
+				tx.Draw(squeeze, func(d *kaya.Draw) { figure(d, strip) })
+			}).MaxWidth(200).A11yID("narrow")
 		}))
 	})
 

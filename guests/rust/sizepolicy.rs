@@ -6,6 +6,9 @@ use kaya::{FillRule, Paint, Viewbox};
 /// The declared box of the two CONSTANT-mode canvases.
 const BOX: Viewbox = Viewbox(300.0, 120.0);
 
+/// The filled canvases' box: wider than the narrow column, narrower than the window.
+const STRIP: Viewbox = Viewbox(300.0, 40.0);
+
 #[derive(Clone)]
 enum Msg {}
 
@@ -42,7 +45,7 @@ fn frame_of(time: f64) -> u32 {
 pub(crate) fn app(ctx: kaya::AppCtx) {
     let msgs = kaya::Messages::<Msg>::new();
     ctx.apply(|tx| {
-        tx.window(kaya::DEFAULT_WINDOW).title("sizepolicy").size(480.0, 420.0);
+        tx.window(kaya::DEFAULT_WINDOW).title("sizepolicy").size(480.0, 520.0);
         let root = tx
             .column(|tx| {
                 // SCALE, the default: declared by writing nothing.
@@ -77,6 +80,18 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                     .a11y_id("clock")
                     .a11y_label("Animated bar")
                     .on_tick(&msgs, |d, size, time| bar(d, size, frame_of(time)));
+
+                // FILL: the track is the column's breadth, wider or narrower
+                // than the viewbox.
+                let span = tx.canvas(STRIP).fill(true).a11y_id("span").a11y_label("Spanning strip").id();
+                tx.draw(span, |d| figure(d, STRIP));
+                tx.column(|tx| {
+                    let squeeze =
+                        tx.canvas(STRIP).fill(true).a11y_id("squeeze").a11y_label("Squeezed strip").id();
+                    tx.draw(squeeze, |d| figure(d, STRIP));
+                })
+                .max_width(200.0)
+                .a11y_id("narrow");
             })
             .id();
         tx.mount(root);

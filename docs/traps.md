@@ -22200,14 +22200,43 @@ handed the player did not change the read.
 ## Aurora Cut's review captures (measured 2026-11-22)
 
 **A timeline grown across a row.** On the mac and Windows a canvas with
-`fill` in a column stays its viewbox wide (640), where GTK and the phones span
-the column. Grown across a row instead, Compose drew the redraw canvas at
+`fill` in a column stays its viewbox wide (640), where GTK and Android span
+the column; on iOS the column is narrower and the 640 pt canvas widens the
+whole page past the phone (corrected 2026-12-03, the next entry). Grown across a row instead, Compose drew the redraw canvas at
 another track than it showed (every ink read off by a fraction) and the
 Windows timeline landed at y 583, below the VM's screen, where the real
 mouse's drop found no target ("released on no hover at all"). The editor keeps
 the column fill and puts the clip monitor beside the bin, which lifted the
 timeline; the narrow desktop timeline is on the review page for the
 maintainer.
+
+## A timeline filled across a column (measured 2026-12-03)
+
+**SwiftUI and WinUI held a `fill` canvas at its viewbox.** SwiftUI's canvas
+arm framed only a grower, so a filled canvas was the inflexible blit, its
+reader reported the blit as the track and the core redrew at it: 640 pt in
+the mac's 1148 pt column, and on iOS a 640 pt canvas that made the editor
+column, and every row crossing it, 640 pt wide on a 375 pt phone. The parent's
+fill frame sat OUTSIDE the reader and could only grow around the blit, never
+shrink it. WinUI read `ActualWidth`, which is the explicit Width the last
+raster gave the Image, so the canvas sat centred in its stretched slot. The
+canvas arm now frames the cross axis of a `fill` canvas inside the reader, and
+WinUI reports the layout slot on an axis stamped Stretch in a flex parent.
+`expect_breadth` READ GREEN ON THE MAC WITH THE DEFECT: its cell reader sits
+outside the parent's fill frame. It now reads a canvas's own track, on
+SwiftUI and WinUI from both sides (a canvas wider than its parent "runs past"
+it). Watched red: cut_timeline (mac, windows: "spans 640 of its parent's
+1148"), sizepolicy's canvas@span and canvas@squeeze (mac: 300 of 448, and
+"runs 100pt past its parent's 200pt breadth"). iOS's cut_timeline read green
+with the defect, because there the column is as wide as the canvas: only a
+page-against-window read sees that (docs/deferred.md, the overflow wall
+of the Aurora Cut review's fixes).
+
+**A filled `redraw` canvas that does not grow never starts on SwiftUI.** With
+no drawing yet the view is 0x0, its main-axis extent reads 0, the core ignores
+a zero track, and nothing asks the guest: `<the canvas laid out at (16, 496,
+448, 0)>`. Aurora Cut escapes it because the app declares a drawing at the
+viewbox on every model change.
 
 ## The chat call's camera link PipeWire refused (measured 2026-11-22)
 

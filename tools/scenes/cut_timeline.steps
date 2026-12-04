@@ -18,6 +18,9 @@ expect label@placed_points[p2] "in 00:00:00:00 out 00:00:02:00"
 # Six seconds across, the playhead at 0 in the middle: Red from 50% to 83%,
 # nothing before 0, and the playhead's line over the middle.
 expect label@zoom_span "6 s"
+# The timeline fills the editor's width (docs/traps.md, a timeline filled
+# across a column).
+expect_breadth canvas@timeline
 expect_ink canvas@timeline "66,36 = light C83C1E dark C83C1E"
 expect_ink canvas@timeline "66,79 = light D2E3F7 dark 212A35"
 expect_ink canvas@timeline "25,36 = light FFFFFF dark 16181C"

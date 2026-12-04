@@ -8,6 +8,9 @@ import kaya
 # The declared box of the two CONSTANT-mode canvases.
 BOX = (300.0, 120.0)
 
+# The filled canvases' box: wider than the narrow column, narrower than the window.
+STRIP = (300.0, 40.0)
+
 
 def panel(d, box, left, top, right, bottom, paint):
     """An axis-aligned rectangle at left..right and top..bottom as
@@ -43,7 +46,7 @@ def frame_of(time):
 
 app = kaya.App()
 
-with app.window(title="sizepolicy", width=480, height=420):
+with app.window(title="sizepolicy", width=480, height=520):
     with kaya.column():
         # SCALE, the default: declared by writing nothing.
         fit = kaya.canvas(BOX, grow=1)
@@ -66,5 +69,18 @@ with app.window(title="sizepolicy", width=480, height=420):
             BOX, grow=1,
             on_tick=lambda d, size, time: bar(d, size, frame_of(time)))
         clock.a11y_id("clock").a11y_label("Animated bar")
+
+        # FILL: the track is the column's breadth, wider or narrower than
+        # the viewbox.
+        span = kaya.canvas(STRIP).fill(True)
+        span.a11y_id("span").a11y_label("Spanning strip")
+        with span.draw() as d:
+            figure(d, STRIP)
+        with kaya.column() as narrow:
+            narrow.max_width(200).a11y_id("narrow")
+            squeeze = kaya.canvas(STRIP).fill(True)
+            squeeze.a11y_id("squeeze").a11y_label("Squeezed strip")
+            with squeeze.draw() as d:
+                figure(d, STRIP)
 
 sys.exit(app.run())

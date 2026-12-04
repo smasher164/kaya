@@ -9,6 +9,21 @@ Landed history lives in git; this file only carries what is still open.
 scroll/nav breadth, matrix-speed, and backend-roster sagas landed and
 moved to git history; their traps live in docs/traps.md.)
 
+## BUILD — the Aurora Cut review's kaya fixes (the maintainer's rulings of 2026-12-03, R3, R4, R5 and R9)
+
+KEY: overflow wall, content wider than its viewport, row align follows axis, align default, kayaHugCross, column holding a crossing row, growing redraw canvas, natural size is its viewbox, GTK squeezed canvas, sourceless video view, timecode number field width, filled canvas.
+The layout review of Aurora Cut found kaya defects under the app's layout.
+Built so far: a `fill` canvas spans its container's cross axis on SwiftUI and
+WinUI as on GTK and Compose (docs/traps.md, a timeline filled across a
+column). Open, in this order: a row's align default follows its axis (R4 i)
+and a column holding a crossing row hugs on every backend (R4 ii, measured
+first); Compose's growing redraw canvas drawn at another track, and a redraw
+canvas's natural size is its viewbox on every backend (R5, which also closes
+the GTK canvas squeezed below its viewbox and the filled redraw canvas that
+never starts on SwiftUI); one rule for a video view with no source and a
+WinUI timecode field that clips its text (R9); the verdict's overflow wall,
+content wider than its viewport fails the leg on every lane (R3).
+
 ## GAP — WinUI keeps the old picture when a paused player is newly shown by its video view (Aurora Cut's program monitor, 2026-11-22)
 
 KEY: paused cut, program monitor, newly shown, SetVideoPlayer, cut_monitor.

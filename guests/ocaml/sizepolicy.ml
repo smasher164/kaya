@@ -7,6 +7,10 @@ open Kaya_app
    `scale` and `fixed` disagree about. *)
 let box : viewbox = (300.0, 120.0)
 
+(* The filled canvases' box: wider than the narrow column, narrower than the
+   window. *)
+let strip : viewbox = (300.0, 40.0)
+
 (* A rectangle at [l..r] and [t..b] as FRACTIONS of the box. *)
 let panel d ((w, h) : viewbox) l t r b paint =
   move_to d (l *. w) (t *. h);
@@ -34,7 +38,7 @@ let () =
   let app = Kaya_app.create () in
 
   build app (fun () ->
-     window ~title:"sizepolicy" ~width:480.0 ~height:420.0 ();
+     window ~title:"sizepolicy" ~width:480.0 ~height:520.0 ();
 
      let root =
        column
@@ -52,6 +56,22 @@ let () =
            canvas ~grow:1.0 ~a11y_id:"clock" ~a11y_label:"Animated bar"
              ~viewbox:box
              ~on_tick:(fun d size time -> bar d size (frame_of time));
+           (* FILL: the track is the column's breadth, wider or narrower than
+              the viewbox. *)
+           canvas ~fill:true ~a11y_id:"span" ~a11y_label:"Spanning strip"
+             ~viewbox:strip ~draw:(fun d -> figure d strip);
+           (fun () ->
+             let narrow =
+               column ~a11y_id:"narrow"
+                 [
+                   canvas ~fill:true ~a11y_id:"squeeze"
+                     ~a11y_label:"Squeezed strip" ~viewbox:strip
+                     ~draw:(fun d -> figure d strip);
+                 ]
+                 ()
+             in
+             set_max_width narrow 200.0;
+             narrow);
          ]
          ()
      in
