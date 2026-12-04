@@ -607,6 +607,10 @@ MODS = {
                            "expect=label@trim_points", "the sequence's rows are below a phone's window"))},
     # The pool's player draws no frame of Bands' B-frame stream (docs/traps.md,
     # Aurora Cut's first screen); the label still names the clip and its time.
+    # The clip monitor fills its stage column here, so the ground `"none"`
+    # reads beside it is the page's, not the stage's (docs/media-plan.md §3).
+    "cut_bin": {"drop": ((('expect_video_ink video@clip_monitor "none"',),
+                          "expect_video_box", "the ground beside the monitor is outside its stage"),)},
     "cut_monitor": {"drop": ((('expect_video_ink video@program_monitor "505050"',),
                               "expect=label@program_name", "the pool's player draws no frame of Bands"),)},
     "dnd": {"drop": ((("drag_file",

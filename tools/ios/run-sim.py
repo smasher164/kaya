@@ -1845,8 +1845,9 @@ def scene_script_drop(scene, drops, keep, prefix=None):
              if line.strip() and not line.lstrip().startswith("#")]
     cut_at = set()
     for verb, target in drops:
+        want = [verb, *target.split()]
         hits = [i for i, line in enumerate(lines)
-                if line.split()[:2] == [verb, target]]
+                if line.split()[:len(want)] == want]
         if len(hits) != 1:
             die(f"run-sim: {path} has {len(hits)} `{verb} {target}` steps "
                 f"and this lane drops exactly one — the scene was reshaped "

@@ -33577,6 +33577,8 @@ mod gtk_media {
 
     struct PlayerInner {
         generation: u64,
+        /// docs/media-plan.md §3: a player with no source draws nothing.
+        sourced: bool,
         loaded: bool,
         /// A missing-plugin message whose caps were a codec's: the decodability
         /// check's answer at Loaded (docs/media-plan.md §7a).
@@ -33648,6 +33650,9 @@ mod gtk_media {
         /// turned out to carry no video stream (docs/media-plan.md §7b).
         fn picture(&self) -> Option<gdk::Paintable> {
             let s = self.inner.borrow();
+            if !s.sourced {
+                return None;
+            }
             let audio_only = s.loaded && !s.streams.iter().any(|(_, k, _)| k.contains(gst::StreamType::VIDEO));
             (!audio_only).then(|| self.paintable())
         }
@@ -33818,6 +33823,7 @@ mod gtk_media {
             pipe: RefCell::new(build_pipe(id)),
             inner: RefCell::new(PlayerInner {
                 generation: 0,
+                sourced: false,
                 loaded: false,
                 missing_codec: None,
                 looping: false,
@@ -33931,6 +33937,7 @@ mod gtk_media {
         let generation = {
             let mut s = p.inner.borrow_mut();
             s.generation += 1;
+            s.sourced = !url.is_empty();
             s.loaded = false;
             s.missing_codec = None;
             s.pending_seek = None;
@@ -33947,6 +33954,7 @@ mod gtk_media {
             s.generation
         };
         if url.is_empty() {
+            queue(Pending::Repaint(p.id));
             return;
         }
         let fresh = build_pipe(p.id);

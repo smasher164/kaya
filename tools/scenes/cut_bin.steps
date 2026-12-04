@@ -11,6 +11,8 @@ expect label@clip_duration[bands] "00:00:02:00"
 expect_ink canvas@still[red] "50,50 = light C83C1E dark C83C1E"
 expect_ink canvas@still[bands] "50,50 = light C83C1E dark C83C1E"
 expect label@clip_monitor_name "no clip"
+expect_video_box video@clip_monitor "16:9"
+expect_video_ink video@clip_monitor "none"
 click row@clip[bands]
 expect_selected row@clip[bands] on
 expect label@clip_monitor_name "Bands 00:00:02:00"

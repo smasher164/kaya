@@ -8,6 +8,8 @@
 # view, the floor file's flat colour.
 expect_title "media"
 expect label#0 "idle"
+expect_video_box video#0 "320x180"
+expect_video_ink video#0 "none"
 click button#0
 expect label#1 "h264_aac.mp4"
 expect_video_ink video#0 "C83C1E"

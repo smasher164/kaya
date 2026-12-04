@@ -159,6 +159,19 @@ height-for-width layout calls; SwiftUI spells it `.aspectRatio(.fit)`,
 Compose `Modifier.aspectRatio` and WinUI a `Viewbox` around the natural
 extent. tools/check-verbs.py's video view clause holds all five.
 
+**A view whose player has no source, settled by the build 2026-12-04, for
+review (the maintainer's R9 of 2026-12-03).** A player never given a source,
+or cleared (`clear_player`, an empty source), keeps the box of a player with
+no media (320x180, or its `aspect`'s at that width, by the rules above) and
+draws nothing: its container's ground shows through it, on every backend.
+Measured before the rule: four backends drew nothing and GTK drew a black box
+for a CLEARED player (the sink's paintable stayed on the picture after the
+pipeline went to NULL), while a never-sourced one drew nothing there too.
+tools/scenes/media_formats.steps reads the never-sourced box and ink on all
+five lanes (`expect_video_box video#0 "320x180"`, `expect_video_ink video#0
+"none"`); tools/scenes/cut_bin.steps reads Aurora Cut's cleared clip monitor
+on the desktops.
+
 **A growing box, RULED 2026-11-01 (the maintainer: "i agree with your
 recommendation of a").** A video view or a surface that takes `grow`
 enlarges, keeping its aspect, until either axis of the room it is given is
