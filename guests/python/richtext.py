@@ -87,7 +87,8 @@ with app.window(title="richtext"):
         editor.a11y_id("doc").a11y_label("Document")
         kaya.label(bind=last)                             # label#0
         kaya.label(bind=runs)                             # label#1
-        with kaya.row():
+        with kaya.row() as bar:
+            bar.wrap(True)
             kaya.button("seed", on_click=on_seed)                # button#0
             kaya.button("insert", on_click=on_insert)            # button#1
             kaya.button("select word", on_click=on_select_word)  # button#2

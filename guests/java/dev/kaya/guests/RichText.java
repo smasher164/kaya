@@ -103,7 +103,7 @@ public final class RichText {
                         t.formatRange(refs.editor, KayaApp.TextRange.in(REPLACED, 8, 9), "block", "heading1");
                         t.write(runs, spell(app.document(refs.editor).runs()));
                     });
-                });
+                }).wrap(true);
             }));
         });
 

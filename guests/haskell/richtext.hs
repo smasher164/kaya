@@ -40,7 +40,7 @@ main = kayaMain $ \app -> do
           labelBound lastAct, -- label#0
           labelBound runs, -- label#1
           row
-            []
+            [Wrap True]
             [ -- button#0 — the declaration: text and runs in one write
               buttonOn "seed" $ do
                 let doc =

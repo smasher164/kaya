@@ -51,7 +51,8 @@ KayaApp.run { app in
             tx.setA11yLabel(editor, "Document")
             tx.label(bind: last)  // label#0
             tx.label(bind: runs)  // label#1
-            tx.row { _ in
+            tx.row { bar in
+                tx.setWrap(bar, true)
                 tx.button("seed") { t in  // button#0
                     let doc = KayaDocument(document)
                         .bold(0..<6)

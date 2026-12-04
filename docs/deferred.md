@@ -9,7 +9,7 @@ Landed history lives in git; this file only carries what is still open.
 scroll/nav breadth, matrix-speed, and backend-roster sagas landed and
 moved to git history; their traps live in docs/traps.md.)
 
-## BUILD — the Aurora Cut review's kaya fixes (the maintainer's rulings of 2026-12-03, R3, R4, R5 and R9)
+## ~~BUILD — the Aurora Cut review's kaya fixes (the maintainer's rulings of 2026-12-03, R3, R4, R5 and R9)~~ COMPLETE 2026-12-04 (7ddbb09b, 2f29ad81, 49252f56, 24da24d5, 433db524, b9d4a84b, cbf54bab and the WinUI wall's commit after them): F1, R4, R5, R9 and the overflow wall (R3) built on all five backends; the WinUI wall's first full lane found richtext's button row too wide for its window (the row wraps now) and one portfolio sighting whose cause is unread (docs/traps.md, content wider than its viewport).
 
 KEY: overflow wall, Stage::overflow, content wider than its viewport, row align follows axis, align default, kayaHugCross, column holding a crossing row, growing redraw canvas, natural size is its viewbox, GTK squeezed canvas, sourceless video view, timecode number field width, filled canvas.
 The layout review of Aurora Cut found kaya defects under the app's layout.
@@ -26,13 +26,11 @@ GTK drew black for a cleared player) and the WinUI timecode field's width
 floor is its widest text plus its template's buttons (R9 b; docs/traps.md, the
 WinUI timecode field). The verdict's overflow wall (R3) is built on SwiftUI,
 Compose and GTK, with a canvas's minimum 0 on SwiftUI and Compose
-(docs/traps.md, content wider than its viewport). Open: the wall on WinUI,
-drafted (`Stage::overflow` walking kaya's widgets against the nearest
-ScrollViewer or the window ground) and compiled by check-targets, never run:
-after the 2026-12-04 restart the Windows VM came back with a second 800x600
-display that the warm-up's DisplaySwitch did not clear, and deploy-win
-refuses (docs/traps.md, the UTM entry). The draft is in the
-cut-kaya-fixes charge's scratch (winui-wall.patch).
+(docs/traps.md, content wider than its viewport), and on WinUI
+(`Stage::overflow` walking kaya's widgets against the nearest ScrollViewer or
+the window ground), which first ran once the warm-up's DisplaySwitch was
+called directly instead of through Start-Process (docs/traps.md, the UTM
+entry).
 
 ## GAP — WinUI keeps the old picture when a paused player is newly shown by its video view (Aurora Cut's program monitor, 2026-11-22)
 

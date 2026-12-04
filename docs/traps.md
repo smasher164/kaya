@@ -15690,6 +15690,25 @@ to one screen (switch, re-read, warm-up OK) and its refusal and print by
 check-exclusive's fixtures; the first boot that brings the display back is
 its real test.
 
+THAT TEST FAILED, AND THE CAUSE WAS THE SWITCH'S SPELLING (measured
+2026-12-04): after a VM power cycle the lane refused twice, the warm-up
+reading two screens before and ten seconds after its switch, while a copy of
+its reader run by hand read one. Every read was checked against where a real
+window lands, in the interactive session: `GetSystemMetrics(SM_CMONITORS)`,
+`EnumDisplayMonitors`, `EnumDisplayDevices`' attached flag, the child
+`Screen.AllScreens` and `MonitorFromWindow` of a window placed at 1400,100
+agreed every time (two screens: that window on `\\.\DISPLAY1 1280,0
+800x600`; one: on no monitor at all), so the warm-up's reading was right and
+the hand read had come after the screen went away. `DisplaySwitch.exe /extend`
+from cmd brings the 800x600 back on demand while `DISPLAY1` is a device, which
+makes this reproducible. Then: `Start-Process DisplaySwitch.exe -ArgumentList
+'/internal'` (the warm-up's spelling) reaches `C:\WINDOWS\system32`, exits 0
+and switches nothing, twice, opening Quick settings (`ControlCenterWindow`,
+which the warm-up then reports holding the foreground); the same exe from cmd
+or as `& DisplaySwitch.exe /internal` from PowerShell left one screen at once.
+The warm-up calls it directly now, cleared a reproduced second display in
+500 ms, and check-exclusive refuses a `Start-Process` spelling (watched).
+
 ## A scene negative read green once with its cut in the tree, and the guard that refuses that (measured 2026-10-03)
 
 The capture depth slice's scene cut "the synthetic microphone's rate
@@ -22231,8 +22250,8 @@ it). Watched red: cut_timeline (mac, windows: "spans 640 of its parent's
 1148"), sizepolicy's canvas@span and canvas@squeeze (mac: 300 of 448, and
 "runs 100pt past its parent's 200pt breadth"). iOS's cut_timeline read green
 with the defect, because there the column is as wide as the canvas: only a
-page-against-window read sees that (docs/deferred.md, the overflow wall
-of the Aurora Cut review's fixes).
+page-against-window read sees that (the overflow wall: content wider than
+its viewport, below).
 
 **A filled `redraw` canvas that does not grow never starts on SwiftUI.** With
 no drawing yet the view is 0x0, its main-axis extent reads 0, the core ignores
@@ -22374,8 +22393,10 @@ last step every interpreter and backend reads whether a laid-out node reaches
 past its scroll's viewport or its window across, outside a sideways scroll,
 and fails the leg with a sentence naming the node and both extents. SwiftUI
 and Compose (`kayaOverflowWall`); GTK through `Stage::overflow`, whose
-verdict clause in harness.rs carries the same 1.5 s settle. WinUI's is
-drafted and has not run (docs/deferred.md, the Aurora Cut BUILD entry).
+verdict clause in harness.rs carries the same 1.5 s settle, on GTK and WinUI.
+The clause takes the failure picture when no step failed first, so the bundle
+shows the window the wall read (the first WinUI red's shot was another leg's
+window, taken after the guest had exited).
 
 - READ ONLY WHAT IS STILL ON SCREEN. kayaNodeFrames on both interpreters keeps
   a node's last frame after it leaves: the first survey failed Android's
@@ -22417,6 +22438,18 @@ drafted and has not run (docs/deferred.md, the Aurora Cut BUILD entry).
   the backstop for a widget placed past its container, and its two sentences
   were made to print with the threshold cut ("widget 1 (GtkBox) spans
   0...470px across, 0px past its window", "... past its scroll's viewport").
+- WINUI FOUND TWO ON A FULL LANE (2026-12-04, 600 legs). richtext's eight
+  buttons in one row ran past WinUI's 540px window ("widget 13 spans
+  503...572px across, 32px past its window"; WinUI keeps a button's natural
+  width, as Compose does): the row wraps now in all nine guests.
+  portfolio_python read "ledger spans 883...907px across, 7px past its window
+  at 0...900px" after its fold and unfold (resize 560, then 900), the ledger
+  table 24px wide at the window's edge for at least 1.5 s; it did not recur on
+  a filtered run, and that bundle's picture was another leg's, so the cause is
+  unread: the next sighting carries the window. Both WinUI sentences were made
+  to print with the threshold cut ("widget 1 (Grid) spans 0...480px across, 0px
+  past its window", "... (TextBlock) ... past its scroll's viewport at
+  16...464px"), with the failure picture in the bundle.
 
 ## A drag aimed at a box that moved (measured 2026-12-04)
 

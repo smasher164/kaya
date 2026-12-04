@@ -56,7 +56,7 @@ let () =
              w editor (* textarea#0 *);
              label ~bind:last (* label#0 *);
              label ~bind:runs (* label#1 *);
-             row
+             row ~wrap:true
                [
                  (* button#0 — the declaration: text and runs in one write *)
                  button ~text:"seed"

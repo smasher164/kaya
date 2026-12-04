@@ -10098,8 +10098,12 @@ fn run_with_log(
         }
         if !overflow.is_empty() {
             let why = format!("overflow: {overflow}");
+            let picture = if failures.is_empty() { stage.failure_picture() } else { String::new() };
             if let Some((log, _)) = log {
                 log(&format!("KAYA_HARNESS: step-failed {why}"));
+                if !picture.is_empty() {
+                    log(&format!("KAYA_HARNESS: failure picture: {picture}"));
+                }
             }
             failures.push(why);
         }

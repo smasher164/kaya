@@ -95,7 +95,7 @@ func App() *kaya.App {
 					tx.FormatRange(editor, kaya.TextRange{Start: 8, End: 9}, "block", string(kaya.Heading1))
 					tx.Write(runs, spell(app.Document(editor).Runs))
 				})
-			})
+			}).Wrap(true)
 		}))
 	})
 

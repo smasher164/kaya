@@ -31466,6 +31466,81 @@ impl crate::harness::Stage for WinUiStage {
             .and_then(|s| s.TextScaleFactor())
             .unwrap_or(1.0)
     }
+    fn overflow(&self) -> String {
+        Self::on_ui_read(|core| {
+            use bindings::Microsoft::UI::Xaml::Media::VisualTreeHelper;
+            let ground: FrameworkElement = windows_core::Interface::cast(&window_ground(&core.window)?)?;
+            let ground_ui: UIElement = ground.cast()?;
+            let ground_node: bindings::Microsoft::UI::Xaml::DependencyObject = ground.cast()?;
+            let room = ground.ActualWidth()?;
+            if room <= 0.0 {
+                return Ok(String::new());
+            }
+            let mut worst: Option<(f64, String)> = None;
+            for (id, native) in &core.widgets {
+                let ui = native.element()?;
+                let element: FrameworkElement = ui.cast()?;
+                let w = element.ActualWidth()?;
+                if w <= 0.0 || !presented(&element, &ground)? {
+                    continue;
+                }
+                let x0 = f64::from(ui.TransformToVisual(&ground_ui)?.TransformPoint(Point { X: 0.0, Y: 0.0 })?.X);
+                let x1 = x0 + w;
+                let mut viewport = None;
+                let mut sideways = false;
+                let mut parent = VisualTreeHelper::GetParent(&ui).ok();
+                while let Some(p) = parent {
+                    if p == ground_node {
+                        break;
+                    }
+                    if let Ok(viewer) = windows_core::Interface::cast::<ScrollViewer>(&p) {
+                        if viewer.HorizontalScrollBarVisibility()? != ScrollBarVisibility::Disabled {
+                            sideways = true;
+                            break;
+                        }
+                        if viewport.is_none() {
+                            let v: UIElement = viewer.cast()?;
+                            let at = f64::from(v.TransformToVisual(&ground_ui)?.TransformPoint(Point { X: 0.0, Y: 0.0 })?.X);
+                            viewport = Some((at, at + viewer.ActualWidth()?, "its scroll's viewport"));
+                        }
+                    }
+                    parent = VisualTreeHelper::GetParent(&p).ok();
+                }
+                if sideways {
+                    continue;
+                }
+                let (v0, v1, what) = viewport.unwrap_or((0.0, room, "its window"));
+                let past = (x1 - v1).max(v0 - x0);
+                if past > 1.0 && worst.as_ref().is_none_or(|k| past > k.0) {
+                    let automation = bindings::Microsoft::UI::Xaml::Automation::AutomationProperties::GetAutomationId(&element)?.to_string();
+                    let class = element
+                        .cast::<windows_core::IInspectable>()
+                        .and_then(|i| i.GetRuntimeClassName())
+                        .map(|n| n.to_string())
+                        .unwrap_or_default();
+                    let class = class.rsplit('.').next().unwrap_or_default();
+                    let name = if automation.is_empty() {
+                        format!("widget {} ({class})", id.0)
+                    } else {
+                        format!("{automation} ({class})")
+                    };
+                    worst = Some((
+                        past,
+                        format!(
+                            "{name} spans {}...{}px across, {}px past {what} at {}...{}px",
+                            x0.round(),
+                            x1.round(),
+                            past.round(),
+                            v0.round(),
+                            v1.round()
+                        ),
+                    ));
+                }
+            }
+            Ok(worst.map(|k| k.1).unwrap_or_default())
+        })
+        .unwrap_or_else(|e| format!("the window's widths could not be read: {e}"))
+    }
     fn clipping(&self) -> String {
         // Every live label: XAML's own trimming flag, and the arranged height
         // against the desired one for a wrapping label its container cut

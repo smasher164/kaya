@@ -76,7 +76,8 @@ const { last, runs, editor } = app.window({ title: "richtext" }, () => {
     editor.a11yId("doc").a11yLabel("Document");
     kaya.label({ bind: last }); // label#0
     kaya.label({ bind: runs }); // label#1
-    kaya.row(() => {
+    kaya.row((bar) => {
+      bar.wrap(true);
       kaya.button("seed", { onClick: onSeed }); // button#0
       kaya.button("insert", { onClick: onInsert }); // button#1
       kaya.button("select word", { onClick: onSelectWord }); // button#2

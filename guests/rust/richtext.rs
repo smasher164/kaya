@@ -63,7 +63,8 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                         let button = tx.button(title).id();
                         msgs.on_click(button, msg);
                     }
-                });
+                })
+                .wrap(true);
                 editor
             })
             .into_parts();

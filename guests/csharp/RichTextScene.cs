@@ -62,8 +62,9 @@ static class RichTextScene
                 tx.Label(bind: last); // label#0
                 tx.Label(bind: runs); // label#1
 
-                tx.Row(_ =>
+                tx.Row(bar =>
                 {
+                    tx.SetWrap(bar, true);
                     tx.Button("seed", onClick: t => // button#0
                     {
                         var doc = new Document(Doc)
