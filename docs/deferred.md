@@ -44,6 +44,34 @@ with the driver's 100s deadline beside it), an editor scene split in two, or
 the provider's stall itself. Recommendation: split the scene, since editor-go
 passes at 56 to 119s with no stall and its length alone leaves no margin.
 
+## ~~BUILD — Aurora Cut's ruled layout and look (the maintainer's R1 a, R2 b, R5 b, R7 a and R8 of 2026-12-03)~~ COMPLETE 2026-12-04 (61287886): the desktops' three bands and the phones' fixed program monitor, tools and timeline over one scroll, both stages filled_color(STAGE), the menu catalog on Aurora Cut and the chat app, tools/lib/demo_catalog.py in check-steps; docs/video-editor-plan.md §9.2 and §9.6; the review page with every lane's capture in both appearances is https://claude.ai/artifact/RXNVA1anJ7dhSSJfMoJq1N. Music and portfolio wait on the RULING below; what the review found is in the two entries after this one.
+
+KEY: Aurora Cut, lower_scroll, demo_catalog, filled_color(STAGE), program_stage, cut-relayout.
+
+## DEFECT — the Mac's sequence rows draw no still beside a column that holds a crossing row (Aurora Cut's review, 2026-12-04)
+
+KEY: placed_still, still 0 wide, stamped row canvas, column holding a crossing row, KayaFlex canvas.
+Since 61287886 each placed clip's row is still + column(name, row(start,
+points)). On SwiftUI macOS the still gets no width: a probe on 61287886
+read `expect_width canvas@placed_still[p1] 80` as "0 wide" in a 1180 pt
+window. GTK, WinUI, iOS and Android draw it, and the Mac drew it at
+480678a3 when the row was flat. No leg reads the still's width, so every
+lane stays green. Next: find which SwiftUI path lays out the template row
+(KayaFlex or the stack arm) and why the canvas's minimum wins with room to
+spare, fix it there, and add the `expect_width` read to cut_timeline on five
+lanes, watched red on the Mac first.
+
+## GAP — on Android a clip picture is drawn over the timeline after the lower scroll moves (Aurora Cut's review, 2026-12-04)
+
+KEY: SurfaceView over the timeline, video surface outside its scroll, cut_drag Android red rectangle.
+Both Android review captures of cut_drag (light and dark) show a red
+rectangle the size of the bin's clip monitor picture over the timeline, which
+sits outside the lower scroll. A reading of the picture, not a measurement:
+the clip monitor's video surface is drawn outside the scroll's viewport.
+Next: the Android recorder logs each video view's surface frame against its
+scroll ancestor's viewport, proven on a forced red cut_drag leg, then the fix
+at the cause.
+
 ## GAP — a video view grown in a row keeps its natural size on SwiftUI (docs/traps.md, Aurora Cut's relayout; 2026-12-04)
 
 KEY: grown_box, video grown in a row, layers grown in a row, KayaFlex.
