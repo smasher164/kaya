@@ -20,9 +20,12 @@ crossing row hugs on every backend (R4 ii; docs/traps.md, a hugging column
 holding a crossing row); Compose's grown canvas in a row and a redraw
 canvas's natural size is its viewbox on GTK, Compose and WinUI, every binding
 declaring an empty drawing at the viewbox (R5; docs/traps.md, a redraw
-canvas's natural size). Open, in this order: one rule for a video view with no source and a
-WinUI timecode field that clips its text (R9); the verdict's overflow wall,
-content wider than its viewport fails the leg on every lane (R3).
+canvas's natural size); a video view whose player has no source keeps the
+box of a player with no media and draws nothing (R9 a; docs/media-plan.md §3,
+GTK drew black for a cleared player) and the WinUI timecode field's width
+floor is its widest text plus its template's buttons (R9 b; docs/traps.md, the
+WinUI timecode field). Open: the verdict's overflow wall, content wider than
+its viewport fails the leg on every lane (R3).
 
 ## GAP — WinUI keeps the old picture when a paused player is newly shown by its video view (Aurora Cut's program monitor, 2026-11-22)
 

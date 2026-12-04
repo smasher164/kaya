@@ -4598,6 +4598,38 @@ fn word_probe_report(block: &TextBlock, natural: f64) -> windows_core::Result<St
     ))
 }
 
+/// A number field's text against its own box: the input's content viewer
+/// scrolls a text wider than its viewport, so the box shows part of it
+/// (docs/traps.md, the WinUI timecode field).
+#[cfg(feature = "harness")]
+fn number_field_clipped(
+    core: &CoreState,
+    ground: &FrameworkElement,
+    read: &mut usize,
+) -> windows_core::Result<Option<String>> {
+    for field in &core.number_fields {
+        let element: FrameworkElement = windows_core::Interface::cast(field)?;
+        if !presented(&element, ground)? || element.ActualWidth()? <= 0.0 {
+            continue;
+        }
+        let Some(input) = number_part::<TextBox>(field, "InputBox")? else { continue };
+        let input_ui: UIElement = windows_core::Interface::cast(&input)?;
+        let Some(content) = named_descendant(&input_ui, "ContentElement")? else { continue };
+        let Ok(viewer) = windows_core::Interface::cast::<ScrollViewer>(&content) else { continue };
+        let (extent, viewport) = (viewer.ExtentWidth()?, viewer.ViewportWidth()?);
+        *read += 1;
+        if viewport > 0.0 && extent > viewport + 1.0 {
+            return Ok(Some(format!(
+                "number field {:?} shows {viewport}px of its {extent}px text ({}px wide, min width {}px)",
+                input.Text()?.to_string(),
+                element.ActualWidth()?,
+                element.MinWidth()?
+            )));
+        }
+    }
+    Ok(None)
+}
+
 fn word_probe(block: &TextBlock) -> windows_core::Result<TextBlock> {
     let probe = TextBlock::new()?;
     // THE LABEL'S STYLE, for the setters no local copy below carries: the type
@@ -12917,7 +12949,6 @@ fn search_delete_button(field: &TextBox) -> windows_core::Result<Option<Button>>
 /// read, write, keystroke and focus of the harness goes to, and
 /// `UpSpinButton`/`DownSpinButton` are the Inline stepper, the platform's
 /// stepping door (docs/number-field-plan.md §5).
-#[cfg(feature = "harness")]
 fn number_part<T: windows_core::Interface>(
     field: &NumberBox,
     part: &str,
@@ -17444,6 +17475,7 @@ fn apply(core: &mut CoreState, op: ApplyOp) -> windows_core::Result<()> {
                     field.SetValidationMode(NumberBoxValidationMode::InvalidInputOverwritten)?;
                     field.SetSpinButtonPlacementMode(NumberBoxSpinButtonPlacementMode::Inline)?;
                     winui_number_shape(&field, &cell, &core.apply_quiet)?;
+                    let loaded_cell = cell.clone();
                     let sink = core.occurrences.clone();
                     let quiet = core.apply_quiet.clone();
                     let handler = TypedEventHandler::<NumberBox, NumberBoxValueChangedEventArgs>::new(
@@ -17458,6 +17490,14 @@ fn apply(core: &mut CoreState, op: ApplyOp) -> windows_core::Result<()> {
                         },
                     );
                     field.ValueChanged(&handler)?;
+                    let loaded_quiet = core.apply_quiet.clone();
+                    let element: FrameworkElement = field.cast()?;
+                    element.Loaded(&RoutedEventHandler::new(move |sender, _| {
+                        if let Some(field) = sender.as_ref().and_then(|s| s.cast::<NumberBox>().ok()) {
+                            winui_number_shape(&field, &loaded_cell, &loaded_quiet)?;
+                        }
+                        Ok(())
+                    }))?;
                     core.number_fields.push(field.clone());
                     core.number_field_ids.push(id.0);
                     NativeWidget::NumberField(field)
@@ -31525,6 +31565,10 @@ impl crate::harness::Stage for WinUiStage {
                     }
                 }
             }
+            // docs/traps.md, the WinUI timecode field.
+            if let Some(cut) = number_field_clipped(core, &ground, &mut read)? {
+                return Ok(cut);
+            }
             // THE BADGE (docs/deferred.md's InfoBadge entry): a switcher
             // item's count is not a label, so the reads above never saw its
             // digit cut — the badge's own ValueTextBlock against the pill it
@@ -34653,6 +34697,46 @@ impl bindings::Windows::Globalization::NumberFormatting::INumberParser_Impl for 
     }
 }
 
+/// A timecode box is never narrower than its widest text, the text of its
+/// maximum, plus what its template draws beside the text while focused: the
+/// input's padding and border, the clear button and the two inline spin
+/// buttons (docs/traps.md, the WinUI timecode field). Read from the applied
+/// template; 180 until it is applied, when the box's Loaded shapes it again.
+fn winui_number_floor(field: &NumberBox, cell: &NumberCell) -> windows_core::Result<f64> {
+    if !matches!(cell.format(), crate::fmt::NumberFormat::Timecode(_)) {
+        return Ok(0.0);
+    }
+    let Some(input) = number_part::<TextBox>(field, "InputBox")? else { return Ok(180.0) };
+    let (_, max, step) = cell.numbers();
+    // An unbounded box's maximum is 2^53 frames; two digits of hours is the
+    // widest a box is held to.
+    let hours = crate::number_field::parse_for("99:59:59:00", cell.format()).unwrap_or(max);
+    let widest = crate::number_field::text_for(max.min(hours), step, cell.format());
+    let probe = TextBlock::new()?;
+    probe.SetFontFamily(&input.FontFamily()?)?;
+    probe.SetFontSize(input.FontSize()?)?;
+    probe.SetText(&HSTRING::from(widest.as_str()))?;
+    let probe_ui: UIElement = probe.cast()?;
+    probe_ui.Measure(bindings::Windows::Foundation::Size { Width: f32::INFINITY, Height: f32::INFINITY })?;
+    let text = f64::from(probe_ui.DesiredSize()?.Width);
+    let pad = input.Padding()?;
+    let border = input.BorderThickness()?;
+    let part = |name: &str| -> windows_core::Result<f64> {
+        let Some(e) = number_part::<FrameworkElement>(field, name)? else { return Ok(0.0) };
+        let set = e.Width()?;
+        let m = e.Margin()?;
+        Ok(if set.is_finite() { set } else { e.MinWidth()?.max(e.ActualWidth()?) } + m.Left + m.Right)
+    };
+    let chrome = pad.Left + pad.Right + border.Left + border.Right
+        + part("DeleteButton")? + part("UpSpinButton")? + part("DownSpinButton")?;
+    #[cfg(feature = "harness")]
+    crate::vtrace::note("number.floor", format_args!(
+        "text {widest:?} {text}px, chrome {chrome}px (pad {}+{}, border {}+{})",
+        pad.Left, pad.Right, border.Left, border.Right
+    ));
+    Ok((text + chrome + 2.0).ceil())
+}
+
 /// The box's declared shape, re-applied whole whenever a number arrives, the
 /// slider's reason: the props land one write at a time and NumberBox coerces
 /// its value against the range it holds at the time. A fresh formatter last,
@@ -34667,7 +34751,7 @@ fn winui_number_shape(
     if min > max { return Ok(()); }
     let was = quiet.swap(true, std::sync::atomic::Ordering::Relaxed);
     let write = (|| {
-        field.SetMinWidth(if matches!(cell.format(), crate::fmt::NumberFormat::Timecode(_)) { 180.0 } else { 0.0 })?;
+        field.SetMinWidth(winui_number_floor(field, cell)?)?;
         field.SetMinimum(min)?;
         field.SetMaximum(max)?;
         field.SetSmallChange(step)?;

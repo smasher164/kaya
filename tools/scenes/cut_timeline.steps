@@ -41,6 +41,9 @@ click number_field@playhead_tc
 set_text number_field@playhead_tc ""
 expect_focused number_field@playhead_tc
 type "00:00:01:05"
+# The focused field shows its whole timecode (docs/traps.md, the WinUI
+# timecode field).
+expect_no_clipping
 press return
 expect number_field@playhead_tc "00:00:01:05"
 expect label@program_tc "00:00:01:05"

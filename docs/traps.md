@@ -22352,3 +22352,17 @@ beside the probe (`paintable 480x640`). The read now renders the toplevel at
 its own bounds and offsets each probe by their origin; watched red before the
 fix on x11 (both strip reads, before and after the squeeze).
 
+## The WinUI timecode field (measured 2026-12-04)
+
+A focused WinUI NumberBox with inline spin buttons draws its clear button and
+both spin buttons inside the box, so a fixed MinWidth of 180 left the text
+50 px of the 69 px "00:00:01:05" needs (the clipping census's number-field
+clause, on cut_timeline: "shows 50px of its 69px text (180px wide, min width
+180px)"; 130 px of chrome). The floor is now the box's widest text, the
+timecode of its maximum held to two hour digits (an unbounded box's maximum
+is 2^53 frames), measured in the input's font, plus the input's padding and
+border and the three template buttons, read from the applied template; the
+box's Loaded re-shapes it, since the template parts do not exist before. The
+census reads the input's `ContentElement` ScrollViewer: an ExtentWidth past
+its ViewportWidth is text the box cut. The read sits before Return in the
+scene: iOS's field resigns focus on Return.
