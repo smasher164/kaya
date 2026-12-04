@@ -17,7 +17,7 @@ struct Frame: KayaGen {
 
 KayaApp.run { app in
     app.build { tx in
-        tx.window(title: "scrollto")
+        tx.window(title: "scrollto", width: 480, height: 640)
         let messages = messageCollection(tx)
         let frames = frameCollection(tx)
         let count = tx.signal(.str("60 messages"))
@@ -30,7 +30,8 @@ KayaApp.run { app in
 
         let root = tx.column { root in
             tx.setA11yId(tx.label(bind: count), "count")
-            tx.row { _ in
+            tx.row { bar in
+                tx.setWrap(bar, true)
                 tx.setA11yId(
                     tx.button("jump", onClick: { t in
                         t.scrollToRow(list, .str("m10"))

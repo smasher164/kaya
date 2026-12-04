@@ -51,14 +51,15 @@ def on_add_frame():
     frames.insert(f"f{framed}", Frame(name=f"frame {framed}"))
 
 
-with app.window(title="scrollto"):
+with app.window(title="scrollto", width=480, height=640):
     messages = kaya.collection(Message)
     frames = kaya.collection(Frame)
     count = kaya.signal("60 messages")
 
     with kaya.column():
         kaya.label(bind=count).a11y_id("count")
-        with kaya.row():
+        with kaya.row() as bar:
+            bar.wrap(True)
             kaya.button("jump", on_click=on_jump).a11y_id("jump")
             kaya.button("nowhere", on_click=on_nowhere).a11y_id("nowhere")
             kaya.button("send", on_click=on_send).a11y_id("send")

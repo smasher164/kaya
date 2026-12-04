@@ -25,7 +25,7 @@ enum Msg {
 pub(crate) fn app(ctx: kaya::AppCtx) {
     let msgs = kaya::Messages::new();
     let (messages, list, count, frames, strip) = ctx.apply(|tx| {
-        tx.window(kaya::DEFAULT_WINDOW).title("scrollto");
+        tx.window(kaya::DEFAULT_WINDOW).title("scrollto").size(480.0, 640.0);
         let messages = tx.collection::<Message>();
         let frames = tx.collection::<Frame>();
         let count = tx.signal("60 messages".to_string());
@@ -45,7 +45,8 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                     msgs.on_click(frame, Msg::Frame);
                     let add = tx.button("add frame").a11y_id("add_frame").id();
                     msgs.on_click(add, Msg::AddFrame);
-                });
+                })
+                .wrap(true);
                 tx.scroll(|tx| {
                     // The For's own container is what a scroll_to_row
                     // addresses (docs/scroll-to-plan.md S1): its rows handle

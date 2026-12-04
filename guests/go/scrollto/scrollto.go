@@ -24,7 +24,7 @@ func App() *kaya.App {
 	app := kaya.NewApp()
 
 	app.Build(func(tx *kaya.Tx) {
-		tx.Window(0).Title("scrollto")
+		tx.Window(0).Title("scrollto").Size(480, 640)
 		messages := MessageCollection(tx)
 		frames := FrameCollection(tx)
 		count := tx.Signal("60 messages")
@@ -55,7 +55,7 @@ func App() *kaya.App {
 					framed++
 					frames.Insert(tx, fmt.Sprintf("f%d", framed), Frame{Name: fmt.Sprintf("frame %d", framed)})
 				}).A11yID("add_frame")
-			})
+			}).Wrap(true)
 			tx.Scroll(func() {
 				// The For's own container is what a scroll_to_row
 				// addresses (docs/scroll-to-plan.md S1).

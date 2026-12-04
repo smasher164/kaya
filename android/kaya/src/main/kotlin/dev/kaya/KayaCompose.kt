@@ -1860,6 +1860,12 @@ fun kayaScrollHorizontal(node: KayaNode): Boolean =
  *  arm last reported them (docs/hscroll-plan.md §4). */
 val kayaScrollBoxes = HashMap<Long, androidx.compose.ui.geometry.Rect>()
 val kayaScrollContents = HashMap<Long, androidx.compose.ui.geometry.Rect>()
+/** The live coordinates behind kayaNodeFrames and the scroll maps, which keep
+ *  a node's last frame after it leaves the screen: the overflow wall reads
+ *  only what is still attached. */
+val kayaNodeCoords = HashMap<Long, androidx.compose.ui.layout.LayoutCoordinates>()
+val kayaScrollBoxCoords = HashMap<Long, androidx.compose.ui.layout.LayoutCoordinates>()
+val kayaScrollContentCoords = HashMap<Long, androidx.compose.ui.layout.LayoutCoordinates>()
 val kayaScrollRtl = HashMap<Long, Boolean>()
 
 /** A sideways scroll's hidden content before its viewport's leading edge
@@ -18556,6 +18562,20 @@ private fun kayaDockHeightRead(activity: ComponentActivity): String = onUi(activ
                 Log.e("kaya", "KAYA_HARNESS: step-failed $late")
             }
         }
+        // An overflow must outlast a transition (docs/traps.md, content
+        // wider than its viewport).
+        var overflow = onUi(activity) { kayaOverflowWall(activity.window.decorView.width.toFloat()) }
+        repeat(6) {
+            if (overflow != null) {
+                Thread.sleep(250)
+                overflow = onUi(activity) { kayaOverflowWall(activity.window.decorView.width.toFloat()) }
+            }
+        }
+        overflow?.let {
+            val why = "overflow: $it"
+            failures.add(why)
+            Log.e("kaya", "KAYA_HARNESS: step-failed $why")
+        }
         if (failures.isEmpty() && observed.isEmpty()) {
             failures.add("script has no expects")
         }
@@ -22467,6 +22487,7 @@ private fun KayaRenderCore(
                     at, androidx.compose.ui.geometry.Size(
                         it.size.width.toFloat(), it.size.height.toFloat()))
                 kayaScrollRtl[node.id] = rtl
+                kayaScrollBoxCoords[node.id] = it
             }
             Box(
                 if (sideways) {
@@ -22482,6 +22503,7 @@ private fun KayaRenderCore(
                             kayaScrollContents[node.id] = androidx.compose.ui.geometry.Rect(
                                 c.positionInRoot(), androidx.compose.ui.geometry.Size(
                                     c.size.width.toFloat(), c.size.height.toFloat()))
+                            kayaScrollContentCoords[node.id] = c
                         },
                         propagateMinConstraints = sideways,
                     ) {
@@ -23168,7 +23190,7 @@ private fun KayaRenderCore(
                         Box(modifier = a11yTag)
                     }
                 },
-                modifier = boxFill.then(kayaBleed(node)).then(kayaFrame(node.id)).onGloballyPositioned {
+                modifier = boxFill.then(kayaBleed(node)).then(kayaFrame(node.id)).clipToBounds().onGloballyPositioned {
                     val r = it.boundsInWindow()
                     kayaCanvasBoxes[node.id] = android.graphics.Rect(
                         r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
@@ -23178,7 +23200,18 @@ private fun KayaRenderCore(
                         it.size.height.toDouble() / canvasDensity,
                     )
                 },
-            ) { measurables, constraints ->
+                // A CANVAS'S MINIMUM IS 0, as GTK's: a flex row short of room
+                // gives it less and it is clipped (docs/traps.md, content
+                // wider than its viewport).
+                measurePolicy = object : androidx.compose.ui.layout.MeasurePolicy {
+                override fun androidx.compose.ui.layout.IntrinsicMeasureScope.minIntrinsicWidth(
+                    measurables: List<androidx.compose.ui.layout.IntrinsicMeasurable>,
+                    height: Int,
+                ): Int = 0
+                override fun androidx.compose.ui.layout.MeasureScope.measure(
+                    measurables: List<androidx.compose.ui.layout.Measurable>,
+                    constraints: Constraints,
+                ): androidx.compose.ui.layout.MeasureResult {
                 val placeables = measurables.map { it.measure(Constraints()) }
                 val grown = node.grow > 0
                 // AN UNCLAIMED AXIS IS THE NATURAL SIZE, the viewbox the core
@@ -23201,7 +23234,7 @@ private fun KayaRenderCore(
                 } else {
                     naturalH.coerceIn(constraints.minHeight, constraints.maxHeight)
                 }
-                layout(width, height) {
+                return layout(width, height) {
                     // CENTRED, which is the letterbox: `scale` fits its
                     // figure inside the track and `fixed` sits in the
                     // middle of one it refused to adapt to.
@@ -23209,7 +23242,9 @@ private fun KayaRenderCore(
                         it.placeRelative((width - it.width) / 2, (height - it.height) / 2)
                     }
                 }
-            }
+                }
+                },
+            )
             // THE PLATFORM'S FRAME DRIVE, outside the harness
             // (docs/canvas-plan.md §15.4). `withFrameNanos` hands back the
             // frame's timestamp, which is what the tick must carry — a
@@ -25281,6 +25316,57 @@ internal fun kayaBleed(node: KayaNode, slot: androidx.compose.ui.geometry.Size? 
     }
 }
 
+/** THE OVERFLOW WALL (docs/traps.md, content wider than its viewport). */
+fun kayaOverflowWall(windowWidth: Float): String? {
+    fun live(c: androidx.compose.ui.layout.LayoutCoordinates?): androidx.compose.ui.geometry.Rect? =
+        if (c == null || !c.isAttached) null
+        else androidx.compose.ui.geometry.Rect(c.positionInWindow(),
+            androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat()))
+    fun name(n: KayaNode) = if (n.a11yId.isEmpty()) "node ${n.id} (kind ${n.kind})" else n.a11yId
+    val sidewaysHeld = HashSet<Long>()
+    for (node in KayaSceneModel.nodes.values.sortedBy { it.id }) {
+        if (node.kind != KayaCompose.KIND_SCROLL) continue
+        val sideways = kayaScrollHorizontal(node)
+        val stack = ArrayDeque<KayaNode>(node.children)
+        val inside = ArrayList<Pair<KayaNode, androidx.compose.ui.geometry.Rect>>()
+        while (stack.isNotEmpty()) {
+            val n = stack.removeLast()
+            if (sideways) sidewaysHeld.add(n.id)
+            if (n.kind != KayaCompose.KIND_SCROLL) stack.addAll(n.children)
+            live(kayaNodeCoords[n.id])?.let { inside.add(Pair(n, it)) }
+        }
+        val box = live(kayaScrollBoxCoords[node.id]) ?: continue
+        val viewport = if (sideways) box.height else box.width
+        if (viewport <= 0f) continue
+        val content = live(kayaScrollContentCoords[node.id])
+        val start = if (sideways) box.top else box.left
+        val end = if (sideways) box.bottom else box.right
+        var reach: Pair<String, Float>? = null
+        fun reached(who: String, lo: Float, hi: Float) {
+            val past = maxOf(hi - end, start - lo)
+            if (past > 1f && (reach == null || past > reach!!.second)) reach = Pair(who, past)
+        }
+        content?.let { reached("its content", if (sideways) it.top else it.left, if (sideways) it.bottom else it.right) }
+        for ((n, f) in inside) reached(name(n), if (sideways) f.top else f.left, if (sideways) f.bottom else f.right)
+        val (who, past) = reach ?: continue
+        val extent = (content?.let { if (sideways) it.height else it.width } ?: 0f).toInt()
+        val scroll = if (node.a11yId.isEmpty()) "scroll ${node.id}" else "scroll@${node.a11yId}"
+        val axis = if (sideways) "tall" else "wide"
+        return "$scroll's content is ${extent}px $axis in a ${viewport.toInt()}px viewport; " +
+            "$who reaches ${past.toInt()}px past it"
+    }
+    if (windowWidth <= 0f) return null
+    var worst: Pair<KayaNode, androidx.compose.ui.geometry.Rect>? = null
+    for (n in KayaSceneModel.nodes.values) {
+        if (n.id in sidewaysHeld) continue
+        val f = live(kayaNodeCoords[n.id]) ?: continue
+        if (f.width <= 0f || (f.right <= windowWidth + 1f && f.left >= -1f)) continue
+        if (worst == null || f.width > worst.second.width) worst = Pair(n, f)
+    }
+    val (n, f) = worst ?: return null
+    return "${name(n)} spans ${f.left.toInt()}...${f.right.toInt()}px across, past its ${windowWidth.toInt()}px window"
+}
+
 /** Every node's frame in the window, unclipped, for expect_safe, the pan and
  * the keyboard wall (docs/safe-area-plan.md A4, A9). */
 internal val kayaNodeFrames = HashMap<Long, androidx.compose.ui.geometry.Rect>()
@@ -25330,6 +25416,7 @@ internal fun kayaFrame(id: Long): Modifier = Modifier.onGloballyPositioned {
         androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()),
     )
     kayaNodeVisible[id] = it.boundsInWindow()
+    kayaNodeCoords[id] = it
     if (id == KayaSceneModel.composeFocusedId) kayaPanSoon()
 }
 

@@ -13,7 +13,7 @@ let () =
   let app = Kaya_app.create () in
 
   build app (fun () ->
-      window ~title:"scrollto" ();
+      window ~title:"scrollto" ~width:480.0 ~height:640.0 ();
       let messages = collection_of message_record in
       let frames = collection_of frame_record in
       let count = signal Scalar.Str "60 messages" in
@@ -44,7 +44,7 @@ let () =
         column
           [
             label ~bind:count ~a11y_id:"count";
-            row
+            row ~wrap:true
               [
                 button ~text:"jump" ~a11y_id:"jump" ~on_click:(fun () ->
                     scroll_to_row (Option.get !list) (Key.str "m10"));

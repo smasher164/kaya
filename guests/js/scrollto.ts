@@ -38,14 +38,15 @@ function onAddFrame(): void {
   frames.insert(`f${framed}`, Frame({ name: `frame ${framed}` }));
 }
 
-const { messages, list, count, frames, strip } = app.window({ title: "scrollto" }, () => {
+const { messages, list, count, frames, strip } = app.window({ title: "scrollto", width: 480, height: 640 }, () => {
   const messages = kaya.collection(Message);
   const frames = kaya.collection(Frame);
   const count = kaya.signal("60 messages");
 
   const [list, strip] = kaya.column(() => {
     kaya.label({ bind: count }).a11yId("count");
-    kaya.row(() => {
+    kaya.row((bar) => {
+      bar.wrap(true);
       kaya.button("jump", { onClick: onJump }).a11yId("jump");
       kaya.button("nowhere", { onClick: onNowhere }).a11yId("nowhere");
       kaya.button("send", { onClick: onSend }).a11yId("send");

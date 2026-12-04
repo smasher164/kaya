@@ -39,7 +39,7 @@ main = kayaMain $ \app -> do
   sent <- newIORef (60 :: Int)
   framed <- newIORef (30 :: Int)
   buildTx app $ do
-    window primary [WTitle "scrollto"]
+    window primary [WTitle "scrollto", WSize 480 640]
     messages <- collectionOf @Message
     frames <- collectionOf @Frame
     count <- signalText "60 messages"
@@ -72,6 +72,7 @@ main = kayaMain $ \app -> do
       column
         [ labelBound count [A11yId "count"],
           row
+            [Wrap True]
             [ buttonOn "jump" (jumpTo (msgKey 10)) [A11yId "jump"],
               buttonOn "nowhere" (jumpTo (msgKey 999)) [A11yId "nowhere"],
               buttonOn "send" onSend [A11yId "send"],

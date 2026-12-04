@@ -24,8 +24,9 @@ canvas's natural size); a video view whose player has no source keeps the
 box of a player with no media and draws nothing (R9 a; docs/media-plan.md §3,
 GTK drew black for a cleared player) and the WinUI timecode field's width
 floor is its widest text plus its template's buttons (R9 b; docs/traps.md, the
-WinUI timecode field). Open: the verdict's overflow wall, content wider than
-its viewport fails the leg on every lane (R3).
+WinUI timecode field). The verdict's overflow wall (R3) is built on SwiftUI
+and Compose, with a canvas's minimum 0 on both (docs/traps.md, content wider
+than its viewport). Open: the wall on GTK and WinUI.
 
 ## GAP — WinUI keeps the old picture when a paused player is newly shown by its video view (Aurora Cut's program monitor, 2026-11-22)
 

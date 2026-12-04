@@ -19661,6 +19661,19 @@ private func kayaRunScript(_ script: String) {
     #if os(macOS)
         kayaPutBackHostPointer()
     #endif
+    // A pushed page's covered one slides out after the last step: an
+    // overflow must outlast the transition (docs/traps.md, content wider
+    // than its viewport).
+    var overflow = DispatchQueue.main.sync(execute: kayaOverflowWall)
+    for _ in 0..<6 where overflow != nil {
+        Thread.sleep(forTimeInterval: 0.25)
+        overflow = DispatchQueue.main.sync(execute: kayaOverflowWall)
+    }
+    if let overflow {
+        let why = "overflow: \(overflow)"
+        failures.append(why)
+        print("KAYA_HARNESS: step-failed \(why)")
+    }
     let strays = DispatchQueue.main.sync { kayaStrayWindows }
     if !strays.isEmpty {
         let why = "an aux window appeared for window id(s) \(strays), which this process's scene never held "
@@ -19932,9 +19945,66 @@ struct KayaReaderRecords {
         held[id] = list.isEmpty ? nil : list
         if newest, let survivor = list.last { survivor.apply() }
     }
+
+    /// Whether a rendering of the node is still in the tree: kayaNodeFrames
+    /// keeps a node's last frame after it leaves.
+    func holds(_ id: UInt64) -> Bool { held[id] != nil }
 }
 var kayaTrackRecords = KayaReaderRecords()
 var kayaCellRecords = KayaReaderRecords()
+
+/// THE OVERFLOW WALL (docs/traps.md, content wider than its viewport).
+@MainActor func kayaLiveFrame(_ id: UInt64) -> CGRect? {
+    guard kayaCellRecords.holds(id) || kayaTrackRecords.holds(id) else { return nil }
+    return kayaNodeFrames[id]
+}
+
+func kayaOverflowWall() -> String? {
+    MainActor.assumeIsolated { kayaScrollOverflow() ?? kayaRootOverflow() }
+}
+
+@MainActor func kayaScrollOverflow() -> String? {
+    func name(_ n: KayaNode) -> String { n.a11yId.isEmpty ? "node \(n.id) (kind \(n.kind))" : n.a11yId }
+    for node in kayaScene.nodes.values.sorted(by: { $0.id < $1.id }) where node.kind == kindScroll {
+        let sideways = kayaScrollHorizontal(node)
+        let content = sideways ? node.scrollContentH : node.scrollContentW
+        let viewport = sideways ? node.scrollViewportH : node.scrollViewportW
+        guard viewport > 0, content > viewport + 1 else { continue }
+        var widest: (String, CGFloat)? = nil
+        var stack = node.children
+        while let n = stack.popLast() {
+            if n.kind != kindScroll { stack.append(contentsOf: n.children) }
+            guard let f = kayaLiveFrame(n.id) else { continue }
+            let extent = sideways ? f.height : f.width
+            if widest == nil || extent > widest!.1 { widest = (name(n), extent) }
+        }
+        guard let (child, extent) = widest else { continue }
+        let who = node.a11yId.isEmpty ? "scroll \(node.id)" : "scroll@\(node.a11yId)"
+        let axis = sideways ? "tall" : "wide"
+        return "\(who)'s content is \(Int(content.rounded()))pt \(axis) in a \(Int(viewport.rounded()))pt viewport; its widest descendant \(child) at \(Int(extent.rounded()))pt"
+    }
+    return nil
+}
+
+/// The root clause: a node laid out past its window's width, outside any
+/// sideways scroll. A mac window is read only while it is the one visible
+/// window, since the room is the first visible window's.
+@MainActor func kayaRootOverflow() -> String? {
+    #if os(macOS)
+        guard NSApp.windows.filter({ $0.isVisible }).count == 1 else { return nil }
+    #endif
+    guard let room = kayaWindowRoom(), room.width > 0 else { return nil }
+    var worst: (KayaNode, CGRect)? = nil
+    for (id, n) in kayaScene.nodes {
+        guard let f = kayaLiveFrame(id), f.width > 0, f.maxX > room.width + 1 || f.minX < -1,
+            !kayaInsideScroll(id, sideways: true)
+        else { continue }
+        if worst == nil || f.width > worst!.1.width { worst = (n, f) }
+    }
+    guard let (n, f) = worst else { return nil }
+    let who = n.a11yId.isEmpty ? "node \(n.id) (kind \(n.kind))" : n.a11yId
+    return "\(who) spans \(Int(f.minX.rounded()))...\(Int(f.maxX.rounded()))pt across, past its \(Int(room.width.rounded()))pt window"
+}
 
 /// Each label's own drawn size, by node id — what `expect_no_clipping`
 /// measures the text's need against (docs/compliance-plan.md §4, U7).
@@ -30894,6 +30964,9 @@ func kayaFirstLabel(_ node: KayaNode) -> KayaNode? {
 }
 
 @MainActor func kayaMinContent(_ node: KayaNode, natural: CGFloat) -> CGFloat {
+    // A canvas's minimum is 0, as GTK's and Compose's (docs/traps.md, content
+    // wider than its viewport).
+    if node.kind == kindCanvas { return 0 }
     switch node.kind {
     case kindLabel:
         return node.text.isEmpty ? 0 : kayaLongestWord(node.text, kayaClippingFont(node))
@@ -32683,6 +32756,11 @@ struct KayaRender: View {
             .modifier(
                 KayaCellReader(id: child.id, parent: node.id, vertical: vertical, scrolling: node.scrollRowRequest != nil)
             )
+            // An HStack gives a shrinkable canvas what its siblings leave
+            // (docs/traps.md, content wider than its viewport).
+            .layoutPriority(
+                !vertical && child.kind == kindCanvas && child.grow == 0 && child.fill != true
+                    && child.canvasNatural.width > 0 ? -1 : 0)
         }
     }
 
@@ -33496,6 +33574,9 @@ struct KayaRender: View {
             // reader (docs/traps.md, a timeline filled across a column).
             let spanW = node.grow > 0 || (flexVertical == true && (node.fill ?? (flexStretch && !cardRow)))
             let spanH = node.grow > 0 || (flexVertical == false && (node.fill ?? (flexStretch && !cardRow)))
+            // A CANVAS'S MINIMUM IS 0, as GTK's: offered less than its natural
+            // width it is clipped (docs/traps.md, content wider than its viewport).
+            let shrinkW = !spanW && node.canvasNatural.width > 0
             Group {
                 if let buffer = node.drawing {
                     #if os(macOS)
@@ -33515,8 +33596,9 @@ struct KayaRender: View {
                 }
             }
             .frame(
-                minWidth: spanW ? 0 : nil,
-                maxWidth: spanW ? .infinity : nil,
+                minWidth: spanW || shrinkW ? 0 : nil,
+                idealWidth: shrinkW ? node.canvasNatural.width : nil,
+                maxWidth: spanW ? .infinity : shrinkW ? node.canvasNatural.width : nil,
                 minHeight: spanH ? 0 : nil,
                 maxHeight: spanH ? .infinity : nil)
             .clipped()

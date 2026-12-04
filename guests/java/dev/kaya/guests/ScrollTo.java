@@ -25,7 +25,7 @@ public final class ScrollTo {
         KayaApp.Widget[] strip = new KayaApp.Widget[1];
 
         app.build(tx -> {
-            tx.window(0).title("scrollto");
+            tx.window(0).title("scrollto").size(480.0, 640.0);
             var messages = MessageKaya.collection(tx);
             var frames = FrameKaya.collection(tx);
             KayaApp.Signal<String> count = tx.signal("60 messages");
@@ -51,7 +51,7 @@ public final class ScrollTo {
                         frames.insert(t, "f" + framed[0],
                                 new Frame("frame " + framed[0]));
                     }).a11yId("add_frame");
-                });
+                }).wrap(true);
                 tx.scroll(box -> { // scroll#0
                     // The For's own container, which scrollToRow
                     // addresses (docs/scroll-to-plan.md S1).

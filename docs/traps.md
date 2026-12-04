@@ -22366,3 +22366,45 @@ box's Loaded re-shapes it, since the template parts do not exist before. The
 census reads the input's `ContentElement` ScrollViewer: an ExtentWidth past
 its ViewportWidth is text the box cut. The read sits before Return in the
 scene: iOS's field resigns focus on Return.
+
+## Content wider than its viewport (measured 2026-12-04)
+
+The verdict's overflow wall (the maintainer's R3 of 2026-12-03): after the
+last step every interpreter and backend reads whether a laid-out node reaches
+past its scroll's viewport or its window across, outside a sideways scroll,
+and fails the leg with a sentence naming the node and both extents. SwiftUI
+and Compose (`kayaOverflowWall`).
+
+- READ ONLY WHAT IS STILL ON SCREEN. kayaNodeFrames on both interpreters keeps
+  a node's last frame after it leaves: the first survey failed Android's
+  music_search on the artist page's frames, read after the leg had gone back
+  home. SwiftUI reads a frame only while a rendering of the node is held
+  (KayaReaderRecords.holds); Compose keeps the LayoutCoordinates and reads
+  only attached ones.
+- AN OVERFLOW MUST OUTLAST A TRANSITION. A pushed page's covered page is still
+  sliding out at the verdict (iOS listdetail, "node 3 (kind 2) spans
+  -96...12pt"; portfolio "positions spans -96...247pt"): every wall re-reads
+  every 250 ms for up to 1.5 s and fails only an overflow that is still there.
+- THE iOS 640 PT PAGE (d6b35311, before the filled canvas spanned on SwiftUI)
+  is caught by the ROOT clause, not the scroll clause: the scroll's viewport
+  itself widened past the phone, so content equalled viewport. With SwiftUI's
+  span cut, every iOS cut leg reads "overflow: clip spans 16...656pt across,
+  past its 375pt window" and the like.
+- A CANVAS'S MINIMUM IS 0 on every backend, as GTK's KayaCanvas always
+  measured: offered less than its natural width it is clipped. Compose's
+  canvas Layout measured its natural width as its minimum (the flex row's
+  minIntrinsicWidth), so sizepolicy's 400 wide redraw strip ran past a 360 px
+  phone ("strip spans 16...416px"); SwiftUI's Image was inflexible ("stripref
+  spans 16...416pt"), and kayaMinContent gave a canvas its natural as its
+  floor. In a SwiftUI HStack a shrinkable canvas now takes layout priority
+  -1, so it gets what its siblings leave: the HStack left Aurora Cut's
+  placed-clip row 360pt wide in a 352pt viewport (name 90, start 72, points
+  77, the still shrunk only 3pt); the priority sits on the HStack's cell, since
+  on the canvas inside its cell reader it changed nothing (the same 360). Routing such a row through KayaFlex instead
+  fitted it (343, the still at 44) but sent portfolio's chart off the bottom
+  of the mac window (its title row, holding the mark canvas, drawn as tall as
+  the pane; the mechanism was not read further), so it was not kept.
+- A SCENE'S OWN ROW CAN BE TOO WIDE FOR A PHONE: scrollto's five buttons
+  measured 305...392px on a 360px Android window (Compose's buttons hold their
+  natural width, the flex rule); the row wraps now, and its window is 480x640
+  so GTK's 530x320 default has room for the second line.

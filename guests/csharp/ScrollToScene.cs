@@ -23,7 +23,7 @@ static class ScrollToScene
 
         app.Build(tx =>
         {
-            tx.Window(title: "scrollto");
+            tx.Window(title: "scrollto", width: 480, height: 640);
             var messages = ChatMessageKaya.Collection(tx);
             var frames = FrameKaya.Collection(tx);
             var count = tx.Signal("60 messages");
@@ -34,8 +34,9 @@ static class ScrollToScene
             {
                 tx.SetA11yId(tx.Label(bind: count), "count");
 
-                tx.Row(_ =>
+                tx.Row(bar =>
                 {
+                    tx.SetWrap(bar, true);
                     tx.SetA11yId(
                         tx.Button("jump", onClick: t => t.ScrollToRow(list, "m10")), "jump");
                     tx.SetA11yId(

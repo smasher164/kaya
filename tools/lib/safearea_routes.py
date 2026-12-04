@@ -462,7 +462,8 @@ CALLS = [
     (SWIFT, "a grown canvas takes its offer below its last blit",
      "let spanW = node.grow > 0 ||"),
     (SWIFT, "a grown or filled canvas is framed inside its reader",
-     ".frame(\n minWidth: spanW ? 0 : nil,\n maxWidth: spanW ? .infinity : nil,\n"
+     ".frame(\n minWidth: spanW || shrinkW ? 0 : nil,\n idealWidth: shrinkW ? node.canvasNatural.width : nil,\n"
+     " maxWidth: spanW ? .infinity : shrinkW ? node.canvasNatural.width : nil,\n"
      " minHeight: spanH ? 0 : nil,\n maxHeight: spanH ? .infinity : nil)\n .clipped()\n"
      " .background(KayaCanvasReader(id: node.id))"),
     (SWIFT, "a bled video view is drawn through the bleed",
@@ -601,7 +602,8 @@ def run(g):
          r"let answer = subviews\.first\?\.sizeThatFits\(grown\) \?\? \.zero\n\s+return CGSize\(width: max\(0, answer\.width - dx\), height: max\(0, answer\.height - dy\)\)",
          "return subviews.first?.sizeThatFits(proposal) ?? .zero", "the bleed's slot names sizeThatFits(proposal)"),
         ("a grown canvas that keeps its last blit's size", SWIFT,
-         r"\n\s+minWidth: spanW \? 0 : nil,(\n\s+maxWidth: spanW \? \.infinity : nil,)"
+         r"\n\s+minWidth: spanW \|\| shrinkW \? 0 : nil,(\n\s+idealWidth: shrinkW \? node\.canvasNatural\.width : nil,"
+         r"\n\s+maxWidth: spanW \? \.infinity : shrinkW \? node\.canvasNatural\.width : nil,)"
          r"\n\s+minHeight: spanH \? 0 : nil,",
          r"\1", "a grown or filled canvas is framed inside its reader"),
         ("touching through a padded container", SWIFT, r"kayaFilledInset\(parent\) == 0", "true",
