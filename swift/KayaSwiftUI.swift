@@ -17511,10 +17511,12 @@ private func kayaRunScript(_ script: String) {
                     }
                     var rects: [(Double, Double)] = []
                     var baselines: [Double] = []
+                    // A row turned vertical has no common baseline to read.
+                    let sideways = isRow && kayaContainerAxis[container.id] != true
                     for child in container.children {
                         guard let r = kayaCrossRects[child.id] else { continue }
                         rects.append(r)
-                        if isRow, let b = kayaBaselineOffsets[child.id] {
+                        if sideways, let b = kayaBaselineOffsets[child.id] {
                             baselines.append(r.0 + b)
                         }
                     }
@@ -17535,7 +17537,7 @@ private func kayaRunScript(_ script: String) {
                         matches.append("center")
                     }
                     if rects.allSatisfy({ abs(($0.0 + $0.1) - inner) <= 2 }) { matches.append("end") }
-                    if isRow, baselines.count >= 2,
+                    if sideways, baselines.count >= 2,
                         baselines.allSatisfy({ abs($0 - baselines[0]) <= 2 })
                     {
                         matches.append("baseline")
@@ -17546,7 +17548,7 @@ private func kayaRunScript(_ script: String) {
                         // usually the recording, not the geometry: the
                         // alignmentGuide hooks only run when a guide is
                         // queried (docs/traps.md), so name the recorded count.
-                        let recorded = isRow ? "; \(baselines.count) baselines recorded" : ""
+                        let recorded = sideways ? "; \(baselines.count) baselines recorded" : ""
                         return "mixed (cross rects \(rects) in \(inner)pt\(recorded))"
                     }
                     return "ambiguous (\(matches.joined(separator: "|")))"
@@ -20333,6 +20335,14 @@ func kayaBreadthShortfall(_ spec: Substring) -> String? {
     }
     if breadth >= inner - 2 { return "" }
     return "spans \(Int(breadth.rounded()))pt of its parent's \(Int(inner.rounded()))pt breadth"
+}
+
+/// A child whose width is its offer's: a grower, or a control SwiftUI sizes to
+/// what it is offered (a slider's ideal width is not its natural one).
+func kayaTakesTheOffer(_ child: KayaNode) -> Bool {
+    child.grow > 0
+        || [kindSlider, kindRange, kindProgress, kindEntry, kindTextarea, kindSearch, kindSecureField,
+            kindNumberField].contains(child.kind)
 }
 
 /// The mounted root's rendered size and the area the window offered it — what
@@ -32687,6 +32697,19 @@ struct KayaRender: View {
             // flex path: forcing the flex path was watched breaking baseline
             // mode, since a common baseline is the stack's native gift.
             let boxCrosses = flexVertical == !vertical && node.fill != false
+            // A HUGGING COLUMN HOLDING A CROSSING ROW IS ITS WIDEST CHILD WIDE,
+            // and the row spans that: the row's own span made the stack take
+            // every width it was offered (Compose's kayaHugCross; docs/traps.md,
+            // a hugging column holding a crossing row). A row holding a grower
+            // or a control as wide as its offer wants every width offered, so
+            // its column spans.
+            let hugsCross = vertical && flexVertical != nil && !isRoot && !gridCell && node.maxWidth == 0
+                && node.fill != true
+                && !(flexVertical == false ? node.grow > 0 : (flexStretch && node.fill != false))
+                && node.children.contains { $0.kind == kindRow }
+                && !node.children.contains { $0.kind == kindRow && kayaTableStamp($0.tag) != nil }
+                && !node.children.contains { $0.kind == kindRow && $0.laidOut.contains(where: kayaTakesTheOffer) }
+                && node.tableColumns.isEmpty && !kayaIsGroupedFlow(node)
             Group {
                 if vertical && !node.tableColumns.isEmpty {
                     // The declared table (docs/tables-plan.md);
@@ -32798,6 +32821,7 @@ struct KayaRender: View {
                     }
                 }
             }
+            .fixedSize(horizontal: hugsCross, vertical: false)
             .frame(
                 // A container's widest width (M20 (2)) bounds the box.
                 maxWidth: node.maxWidth > 0

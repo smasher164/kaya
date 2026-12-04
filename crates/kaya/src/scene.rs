@@ -1113,6 +1113,11 @@ pub(crate) struct Scene {
     /// breakpoint restores (falling back to the creation kind's own).
     /// Breakpoint applies deliberately do not write here.
     authored_axis: HashMap<WidgetId, i64>,
+    /// Rows whose app set `align` itself: their default no longer follows
+    /// the axis (DESIGN.md Layout).
+    authored_align: std::collections::HashSet<WidgetId>,
+    /// The same, for template rows by node id.
+    template_authored_align: std::collections::HashSet<u64>,
     /// `own_undo` textareas and the app's live `can_undo`/`can_redo` answers
     /// for them (docs/rich-text-plan.md R6, §14).
     own_undo: HashSet<WidgetId>,
@@ -3922,6 +3927,15 @@ fn check_type(current: &Value, incoming: &Value, what: &str) {
     assert!(same, "kaya: write changes the type of {what}");
 }
 
+/// The align a row's axis implies when the app chose none (DESIGN.md Layout).
+fn row_align_for(axis: i64) -> i64 {
+    if axis == i64::from(crate::wire::AXIS_VERTICAL) {
+        i64::from(crate::wire::ALIGN_START)
+    } else {
+        i64::from(crate::wire::ALIGN_CENTER)
+    }
+}
+
 impl Scene {
     /// The window's content width and platform size class, reported by
     /// the backend (kaya_window_metrics). THE CORE EVALUATES the declared
@@ -3949,6 +3963,20 @@ impl Scene {
             }
         }
         out
+    }
+
+    /// A ROW'S ALIGN DEFAULT FOLLOWS ITS AXIS (DESIGN.md Layout): centre while
+    /// horizontal, start while vertical, re-emitted on every axis write unless
+    /// the app set `align` on that row itself.
+    fn axis_align(&self, id: WidgetId, prop: Prop, value: &Value) -> Option<ApplyOp> {
+        if prop != Prop::Axis
+            || self.widgets.get(&id) != Some(&WidgetKind::Row)
+            || self.authored_align.contains(&id)
+        {
+            return None;
+        }
+        let Value::I64(axis) = value else { return None };
+        Some(ApplyOp::SetProp { id, prop: Prop::Align, value: Value::I64(row_align_for(*axis)) })
     }
 
     /// One breakpoint against one metrics report: apply entering the
@@ -3990,7 +4018,9 @@ impl Scene {
                     _ => unreachable!("breakpoint setters are axis or columns"),
                 }
             };
+            let follow = self.axis_align(*widget, *prop, &value);
             out.push(ApplyOp::SetProp { id: *widget, prop: *prop, value });
+            out.extend(follow);
         }
         // THE STACKED FOLD (docs/adaptive-layout-plan.md D7). Entering
         // the class, each stacked row whose shape says so folds its
@@ -5083,6 +5113,9 @@ impl Scene {
                     if kind == WidgetKind::Icon && prop == Prop::Symbol {
                         self.icon_symboled.insert(widget);
                     }
+                    if kind == WidgetKind::Row && prop == Prop::Align {
+                        self.authored_align.insert(widget);
+                    }
                     match value {
                         PropValue::Const(v) => {
                             check_prop_value(kind, prop, &v);
@@ -5213,11 +5246,13 @@ impl Scene {
                             } else if prop == Prop::Capture {
                                 out.push(self.video_capture_op(widget, &v));
                             } else {
+                                let follow = self.axis_align(widget, prop, &v);
                                 out.push(ApplyOp::SetProp {
                                     id: widget,
                                     prop,
                                     value: v,
-                                })
+                                });
+                                out.extend(follow);
                             }
                         }
                         PropValue::Signal(id) => {
@@ -5279,11 +5314,13 @@ impl Scene {
                                 self.layout_dirty = true;
                             }
                             self.bindings.entry(id).or_default().push((widget, prop));
+                            let follow = self.axis_align(widget, prop, &current);
                             out.push(ApplyOp::SetProp {
                                 id: widget,
                                 prop,
                                 value: current,
                             });
+                            out.extend(follow);
                         }
                         PropValue::Element { .. } => {
                             panic!("kaya: element binding outside a template")
@@ -7573,6 +7610,7 @@ impl Scene {
                         prop: *prop,
                         value: value.clone(),
                     });
+                    out.extend(self.axis_align(*widget, *prop, &value));
                 }
             }
             for (widget, w) in grew {
@@ -10860,6 +10898,21 @@ impl Scene {
                         return;
                     }
                 }
+                if node_kind == WidgetKind::Row && prop == Prop::Align {
+                    self.template_authored_align.insert(widget.0);
+                }
+                let follow = match (&value, node_kind, prop) {
+                    (PropValue::Const(Value::I64(axis)), WidgetKind::Row, Prop::Axis)
+                        if !self.template_authored_align.contains(&widget.0) =>
+                    {
+                        Some(TplOp::SetProp {
+                            node: widget.0,
+                            prop: Prop::Align,
+                            value: PropValue::Const(Value::I64(row_align_for(*axis))),
+                        })
+                    }
+                    _ => None,
+                };
                 let top = scopes.last_mut().unwrap();
                 // A circle covers unless the app chose a fit: the live
                 // zone's rule (docs/styling-pass-plan.md Y6), placed before
@@ -10871,6 +10924,7 @@ impl Scene {
                     prop,
                     value,
                 });
+                top.current.ops.extend(follow);
                 if circle
                     && !top
                         .current
@@ -13761,7 +13815,10 @@ mod tests {
         assert!(
             matches!(
                 ops.as_slice(),
-                [ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(1) }]
+                [
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(1) },
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Align, value: Value::I64(0) }
+                ]
             ),
             "the dashboard's breakpoint must apply at the first report, got {ops:?}"
         );
@@ -13805,7 +13862,10 @@ mod tests {
         assert!(
             matches!(
                 ops.as_slice(),
-                [ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(1) }]
+                [
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(1) },
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Align, value: Value::I64(0) }
+                ]
             ),
             "first narrow report must apply the setter, got {ops:?}"
         );
@@ -13817,7 +13877,10 @@ mod tests {
         assert!(
             matches!(
                 ops.as_slice(),
-                [ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(0) }]
+                [
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(0) },
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Align, value: Value::I64(1) }
+                ]
             ),
             "the revert must restore the kind's own axis, got {ops:?}"
         );
@@ -13833,7 +13896,10 @@ mod tests {
         assert!(
             matches!(
                 ops.as_slice(),
-                [ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(1) }]
+                [
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(1) },
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Align, value: Value::I64(0) }
+                ]
             ),
             "the revert must restore the guest-authored axis, got {ops:?}"
         );
@@ -13861,7 +13927,10 @@ mod tests {
         assert!(
             matches!(
                 ops.as_slice(),
-                [ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(1) }]
+                [
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(1) },
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Align, value: Value::I64(0) }
+                ]
             ),
             "a platform-compact report must apply whatever the width, got {ops:?}"
         );
@@ -13871,7 +13940,10 @@ mod tests {
         assert!(
             matches!(
                 ops.as_slice(),
-                [ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(0) }]
+                [
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(0) },
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Align, value: Value::I64(1) }
+                ]
             ),
             "a platform-regular report must revert whatever the width, got {ops:?}"
         );
@@ -14180,7 +14252,10 @@ mod tests {
         assert!(
             matches!(
                 ops.as_slice(),
-                [ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(1) }]
+                [
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Axis, value: Value::I64(1) },
+                    ApplyOp::SetProp { id: WidgetId(1), prop: Prop::Align, value: Value::I64(0) }
+                ]
             ),
             "a plain container's axis must still lower, got {ops:?}"
         );
@@ -15174,6 +15249,140 @@ mod tests {
             })
             .collect();
         assert_eq!(aligns, vec![1, 0], "centre first, the app's start last");
+    }
+
+    /// The aligns a batch wrote on one widget, in stream order.
+    fn aligns_of(ops: &[ApplyOp], id: WidgetId) -> Vec<i64> {
+        ops.iter()
+            .filter_map(|op| match op {
+                ApplyOp::SetProp { id: w, prop: Prop::Align, value: Value::I64(v) } if *w == id => Some(*v),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// A ROW'S ALIGN DEFAULT FOLLOWS ITS AXIS (DESIGN.md Layout): a row turned
+    /// vertical starts its children, turned back it centres them.
+    #[test]
+    fn a_row_turned_vertical_starts_its_children() {
+        let mut scene = Scene::new();
+        let ops = scene.apply(vec![
+            TxOp::CreateWidget { id: WidgetId(1), kind: WidgetKind::Row },
+            TxOp::SetProperty {
+                widget: WidgetId(1),
+                prop: Prop::Axis,
+                value: PropValue::Const(Value::I64(crate::wire::AXIS_VERTICAL as i64)),
+            },
+            TxOp::Mount { window: DEFAULT_WINDOW, root: WidgetId(1) },
+        ]);
+        assert_eq!(aligns_of(&ops, WidgetId(1)), vec![1, 0], "centre at creation, start after the flip: {ops:?}");
+        let ops = scene.apply(vec![TxOp::SetProperty {
+            widget: WidgetId(1),
+            prop: Prop::Axis,
+            value: PropValue::Const(Value::I64(0)),
+        }]);
+        assert_eq!(aligns_of(&ops, WidgetId(1)), vec![1], "centre again when horizontal: {ops:?}");
+    }
+
+    /// An app's own align holds across a flip, before or after it.
+    #[test]
+    fn an_apps_row_align_survives_an_axis_flip() {
+        let mut scene = Scene::new();
+        let ops = scene.apply(vec![
+            TxOp::CreateWidget { id: WidgetId(1), kind: WidgetKind::Row },
+            TxOp::SetProperty {
+                widget: WidgetId(1),
+                prop: Prop::Align,
+                value: PropValue::Const(Value::I64(crate::wire::ALIGN_STRETCH as i64)),
+            },
+            TxOp::SetProperty {
+                widget: WidgetId(1),
+                prop: Prop::Axis,
+                value: PropValue::Const(Value::I64(crate::wire::AXIS_VERTICAL as i64)),
+            },
+            TxOp::Mount { window: DEFAULT_WINDOW, root: WidgetId(1) },
+        ]);
+        assert_eq!(aligns_of(&ops, WidgetId(1)), vec![1, 3], "the app's stretch is the last word: {ops:?}");
+    }
+
+    /// `stack_when` stacks a row through a breakpoint: stacked it starts its
+    /// children, unstacked it centres them; a column's axis moves no align.
+    #[test]
+    fn a_stacked_row_starts_its_children() {
+        let mut scene = Scene::new();
+        scene.apply(vec![
+            TxOp::CreateWidget { id: WidgetId(1), kind: WidgetKind::Row },
+            TxOp::CreateWidget { id: WidgetId(2), kind: WidgetKind::Column },
+            TxOp::AddChild { parent: WidgetId(1), child: WidgetId(2) },
+            TxOp::Mount { window: DEFAULT_WINDOW, root: WidgetId(1) },
+            TxOp::CreateBreakpoint {
+                window: DEFAULT_WINDOW,
+                when: i64::from(crate::wire::SIZE_CLASS_COMPACT),
+                setters: vec![(WidgetId(1), Prop::Axis, Value::I64(1)), (WidgetId(2), Prop::Axis, Value::I64(0))],
+            },
+        ]);
+        let ops = scene.set_window_metrics(DEFAULT_WINDOW, 320.0, i64::from(crate::wire::SIZE_CLASS_NONE));
+        assert_eq!(aligns_of(&ops, WidgetId(1)), vec![0], "stacked: {ops:?}");
+        assert!(aligns_of(&ops, WidgetId(2)).is_empty(), "a column's flip moves no align: {ops:?}");
+        let ops = scene.set_window_metrics(DEFAULT_WINDOW, 1200.0, i64::from(crate::wire::SIZE_CLASS_NONE));
+        assert_eq!(aligns_of(&ops, WidgetId(1)), vec![1], "unstacked: {ops:?}");
+    }
+
+    /// A template row whose axis is vertical starts its stamped copies'
+    /// children; one whose app set align keeps it.
+    #[test]
+    fn a_stamped_vertical_row_starts_its_children() {
+        let mut scene = Scene::new();
+        scene.apply(vec![
+            TxOp::CreateWidget { id: WidgetId(1), kind: WidgetKind::Column },
+            TxOp::CreateCollection { id: CollectionId(1), variants: vec![vec![ValueType::Str]] },
+            TxOp::CreateFor { id: 4, collection: CollectionId(1) },
+            TxOp::CreateWidget { id: WidgetId(10), kind: WidgetKind::Row },
+            TxOp::SetProperty {
+                widget: WidgetId(10),
+                prop: Prop::Axis,
+                value: PropValue::Const(Value::I64(crate::wire::AXIS_VERTICAL as i64)),
+            },
+            TxOp::CreateWidget { id: WidgetId(12), kind: WidgetKind::Row },
+            TxOp::SetProperty {
+                widget: WidgetId(12),
+                prop: Prop::Align,
+                value: PropValue::Const(Value::I64(crate::wire::ALIGN_END as i64)),
+            },
+            TxOp::SetProperty {
+                widget: WidgetId(12),
+                prop: Prop::Axis,
+                value: PropValue::Const(Value::I64(crate::wire::AXIS_VERTICAL as i64)),
+            },
+            TxOp::CreateWidget { id: WidgetId(11), kind: WidgetKind::Label },
+            TxOp::SetProperty {
+                widget: WidgetId(11),
+                prop: Prop::Text,
+                value: PropValue::Element { level: 0, field: 0 },
+            },
+            TxOp::AddChild { parent: WidgetId(12), child: WidgetId(11) },
+            TxOp::AddChild { parent: WidgetId(10), child: WidgetId(12) },
+            TxOp::TemplateEnd,
+            TxOp::AddChild { parent: WidgetId(1), child: WidgetId(4) },
+            TxOp::Mount { window: DEFAULT_WINDOW, root: WidgetId(1) },
+        ]);
+        let ops = scene.apply(vec![TxOp::CollectionInsert {
+            id: CollectionId(1),
+            path: vec![],
+            key: v("a"),
+            variant: 0,
+            record: vec![v("buy milk")],
+        }]);
+        let rows: Vec<WidgetId> = ops
+            .iter()
+            .filter_map(|op| match op {
+                ApplyOp::Create { id, kind: WidgetKind::Row, .. } => Some(*id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(rows.len(), 2, "{ops:?}");
+        assert_eq!(aligns_of(&ops, rows[0]), vec![1, 0], "the vertical template row starts: {ops:?}");
+        assert_eq!(aligns_of(&ops, rows[1]), vec![1, 2], "the app's end holds: {ops:?}");
     }
 
     /// A TEMPLATE row carries the same default: every stamped copy's Create

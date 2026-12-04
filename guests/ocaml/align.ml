@@ -85,6 +85,20 @@ let () =
                    image ~source:wide_png;
                    image ~source:wide_png;
                  ];
+               (* column@hug: a column holding a crossing row hugs its widest
+                  child, and the row spans it *)
+               column ~a11y_id:"hug"
+                 [
+                   row ~a11y_id:"hugrow" [ label ~text:"in"; button ~text:"row" ];
+                   label ~text:"the widest child here";
+                 ];
+               (* row@turned: a row turned vertical starts its children *)
+               (fun () ->
+                 let turned =
+                   row ~a11y_id:"turned" [ label ~text:"a"; label ~text:"a wider label" ] ()
+                 in
+                 set_axis turned Vertical;
+                 turned);
              ];
          ]
          ()

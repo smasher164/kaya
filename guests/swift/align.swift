@@ -89,6 +89,27 @@ KayaApp.run { app in
                     }
                     tx.setWrap(wrapped, true)
                     tx.setA11yId(wrapped, "wrapped")
+                    // column@hug: a column holding a crossing row hugs its
+                    // widest child, and the row spans it
+                    let hug = tx.column { hug in
+                        let hugrow = tx.row { hugrow in
+                            tx.label("in")
+                            tx.button("row")
+                            return hugrow
+                        }
+                        tx.setA11yId(hugrow, "hugrow")
+                        tx.label("the widest child here")
+                        return hug
+                    }
+                    tx.setA11yId(hug, "hug")
+                    // row@turned: a row turned vertical starts its children
+                    let turned = tx.row { turned in
+                        tx.label("a")
+                        tx.label("a wider label")
+                        return turned
+                    }
+                    tx.setAxis(turned, .vertical)
+                    tx.setA11yId(turned, "turned")
                     return knobs
                 }
                 tx.setA11yId(knobs, "knobs")

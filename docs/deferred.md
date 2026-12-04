@@ -15,9 +15,9 @@ KEY: overflow wall, content wider than its viewport, row align follows axis, ali
 The layout review of Aurora Cut found kaya defects under the app's layout.
 Built so far: a `fill` canvas spans its container's cross axis on SwiftUI and
 WinUI as on GTK and Compose (docs/traps.md, a timeline filled across a
-column). Open, in this order: a row's align default follows its axis (R4 i)
-and a column holding a crossing row hugs on every backend (R4 ii, measured
-first); Compose's growing redraw canvas drawn at another track, and a redraw
+column); a row's align default follows its axis (R4 i) and a column holding a
+crossing row hugs on every backend (R4 ii; docs/traps.md, a hugging column
+holding a crossing row). Open, in this order: Compose's growing redraw canvas drawn at another track, and a redraw
 canvas's natural size is its viewbox on every backend (R5, which also closes
 the GTK canvas squeezed below its viewbox and the filled redraw canvas that
 never starts on SwiftUI); one rule for a video view with no source and a

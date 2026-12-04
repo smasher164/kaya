@@ -74,6 +74,24 @@ app.window({ title: "align" }, () => {
         wrapped.wrap(true).a11yId("wrapped");
         for (let i = 0; i < 6; i++) kaya.image(WIDE_PNG);
       });
+      // column@hug: a column holding a crossing row hugs its widest child,
+      // and the row spans it
+      kaya.column((hug) => {
+        hug.a11yId("hug");
+        kaya.row((hugrow) => {
+          hugrow.a11yId("hugrow");
+          kaya.label("in");
+          kaya.button("row");
+        });
+        kaya.label("the widest child here");
+      });
+      // row@turned: a row turned vertical starts its children
+      kaya.row((turned) => {
+        turned.a11yId("turned");
+        turned.axis("vertical");
+        kaya.label("a");
+        kaya.label("a wider label");
+      });
     });
   });
 });

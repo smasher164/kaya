@@ -22238,6 +22238,34 @@ a zero track, and nothing asks the guest: `<the canvas laid out at (16, 496,
 448, 0)>`. Aurora Cut escapes it because the app declares a drawing at the
 viewbox on every model change.
 
+## A hugging column holding a crossing row (measured 2026-12-03)
+
+**SwiftUI gave it the whole offered width; Compose, GTK and WinUI hug.** The
+crossing row's own `maxWidth: .infinity` frame (the breadth ruling) made the
+column's VStack flexible, so a column that should hug its widest child took
+every width it was offered. Measured on cut_bin with the panels' row turned
+vertical: Android column@media 183 of 328 px, clip_stage 306, program_stage
+104; iOS spanned all three. SwiftUI now fixes such a column's width to its
+children's ideal widths (`fixedSize`), and the row then spans that, the
+equal-width idiom; Compose's `kayaHugCross` (IntrinsicSize.Max) is the twin.
+Only where the column is a flex child and no crossing row in it grows: a
+scroll's content column keeps spanning, because under `fixedSize` a slider's
+or a filled canvas's ideal width would set the page's, and a row with a grower
+wants every width offered, and so does a row holding a control sized to its
+offer (a slider, a range, a progress bar, a text field): the dock's
+now-playing bar, a `when` column holding a row with a slider, read "Blue in
+Green" squeezed to 37 pt on the mac and 55 on iOS under the first draft, the
+slider's ideal width being less than it takes. Compose spans that bar too, a
+slider's intrinsic width being the offer's. align.steps' column@hug and row@hugrow read it on
+five lanes; watched red on the mac with the twin cut.
+
+**`expect_aligned` read a row turned vertical by its KIND.** SwiftUI and
+Compose offered baseline for any row (`ambiguous (start|baseline)`), GTK read
+the main axis as the cross (`mixed (cross rects [(0, 20), (28, 20)] in
+48px)`), WinUI read the main axis's stamped Stretch (`stretch`). Every
+classifier now reads the axis the container laid out with. align.steps'
+row@turned.
+
 ## The chat call's camera link PipeWire refused (measured 2026-11-22)
 
 linux chatcall-go read "frames none, samples none" at its first capture twice

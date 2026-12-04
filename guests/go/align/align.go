@@ -74,6 +74,21 @@ func App() *kaya.App {
 						tx.Image(widePNG)
 					}
 				}).Wrap(true).A11yID("wrapped")
+				// column@hug: a column holding a crossing row hugs its
+				// widest child, and the row spans it
+				tx.Column(func() {
+					tx.Row(func() {
+						tx.Label(tx.Signal("in"))
+						tx.Button("row", nil)
+					}).A11yID("hugrow")
+					tx.Label(tx.Signal("the widest child here"))
+				}).A11yID("hug")
+				// row@turned: a row turned vertical starts its children
+				turned := tx.Row(func() {
+					tx.Label(tx.Signal("a"))
+					tx.Label(tx.Signal("a wider label"))
+				}).A11yID("turned")
+				tx.SetAxis(turned, kaya.AxisVertical)
 			}).A11yID("knobs")
 		}).Align(kaya.AlignStretch).A11yID("root"))
 	})

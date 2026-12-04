@@ -17214,6 +17214,8 @@ private fun kayaDockHeightRead(activity: ComponentActivity): String = onUi(activ
                                 } else {
                                     val rects = container.children
                                         .mapNotNull { kayaCrossRects[it.id] }
+                                    // A row turned vertical has no common baseline to read.
+                                    val sideways = isRow && kayaContainerAxis[container.id] != true
                                     val baselines = container.children.mapNotNull { c ->
                                         val r = kayaCrossRects[c.id] ?: return@mapNotNull null
                                         kayaBaselineOffsets[c.id]?.let { r.first + it }
@@ -17247,7 +17249,7 @@ private fun kayaDockHeightRead(activity: ComponentActivity): String = onUi(activ
                                         if (rects.all {
                                             kotlin.math.abs(it.first + it.second - inner) <= 2.0
                                         }) matches.add("end")
-                                        if (isRow && baselines.size >= 2 && baselines.all {
+                                        if (sideways && baselines.size >= 2 && baselines.all {
                                             kotlin.math.abs(it - baselines[0]) <= 2.0
                                         }) matches.add("baseline")
                                         when (matches.size) {
@@ -17256,7 +17258,7 @@ private fun kayaDockHeightRead(activity: ComponentActivity): String = onUi(activ
                                             // usually the recording, not the geometry —
                                             // name the recorded count in the verdict.
                                             0 -> "mixed (cross rects " + rects + " in " + inner + "px" +
-                                                (if (isRow) "; " + baselines.size + " baselines recorded" else "") + ")"
+                                                (if (sideways) "; " + baselines.size + " baselines recorded" else "") + ")"
                                             else -> "ambiguous (" + matches.joinToString("|") + ")"
                                         }
                                     }

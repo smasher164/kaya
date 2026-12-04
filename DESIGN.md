@@ -1229,7 +1229,13 @@ The known normalization worklist:
   backend sees an explicit prop and none keeps a default that could
   drift (docs/tasks-plan.md R5 — Compose drew a list row's title flush
   against its top edge beside a taller checkbox, which nobody had
-  chosen).
+  chosen). THE ROW'S DEFAULT FOLLOWS ITS AXIS (the maintainer, R4 of
+  2026-12-03): a row turned vertical, by `axis` or by `stack_when`
+  stacking it, starts its children, and turned back it centres them; the
+  core re-emits the align with every axis write on a row whose app set
+  none, live, bound, breakpoint and template (a template row's constant
+  axis) alike. Nobody stacking a row wants its panels centred at their
+  natural width. A column's axis moves no align.
 - A labelled row names its control, and a column of them is a form
   (docs/forms-plan.md). `labeled` is a container of a label, one
   control and at most a trailing button; the pairing is a semantic fact
@@ -1280,7 +1286,10 @@ The known normalization worklist:
   defaults above are this prop's defaults, and `fill = false` is the
   opt-out each of them lacked. Every backend reads it at its one
   cross-placement site ahead of every default; `expect_hugs` is the
-  opt-out's observation, `expect_breadth` the opt-in's.
+  opt-out's observation, `expect_breadth` the opt-in's. A hugging column
+  that holds a crossing row is as wide as its widest child, and the row
+  spans that, on every backend (R4 of 2026-12-03; SwiftUI's `fixedSize`
+  twin of Compose's IntrinsicSize.Max, align.steps' column@hug).
 - A grid with `columns` 0 fits as many columns as its width allows at
   `min_column_width`, each an equal share (docs/layout-knobs-plan.md §3):
   the count is the width's, so the grid spans its parent's cross axis the

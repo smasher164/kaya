@@ -73,6 +73,30 @@ static class AlignScene
                     });
                     tx.SetWrap(wrapped, true);
                     tx.SetA11yId(wrapped, "wrapped");
+                    // column@hug: a column holding a crossing row hugs its
+                    // widest child, and the row spans it
+                    var hug = tx.Column(hug =>
+                    {
+                        var hugrow = tx.Row(hugrow =>
+                        {
+                            tx.Label("in");
+                            tx.Button("row");
+                            return hugrow;
+                        });
+                        tx.SetA11yId(hugrow, "hugrow");
+                        tx.Label("the widest child here");
+                        return hug;
+                    });
+                    tx.SetA11yId(hug, "hug");
+                    // row@turned: a row turned vertical starts its children
+                    var turned = tx.Row(turned =>
+                    {
+                        tx.Label("a");
+                        tx.Label("a wider label");
+                        return turned;
+                    });
+                    tx.SetAxis(turned, Axis.Vertical);
+                    tx.SetA11yId(turned, "turned");
                     return knobs;
                 });
                 tx.SetA11yId(knobs, "knobs");

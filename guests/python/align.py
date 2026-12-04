@@ -72,5 +72,20 @@ with app.window(title="align"):
                 wrapped.wrap(True).a11y_id("wrapped")
                 for _ in range(6):
                     kaya.image(WIDE_PNG)
+            # column@hug: a column holding a crossing row hugs its widest
+            # child, and the row spans it
+            with kaya.column() as hug:
+                hug.a11y_id("hug")
+                with kaya.row() as hugrow:
+                    hugrow.a11y_id("hugrow")
+                    kaya.label("in")
+                    kaya.button("row")
+                kaya.label("the widest child here")
+            # row@turned: a row turned vertical starts its children
+            with kaya.row() as turned:
+                turned.a11y_id("turned")
+                turned.axis("vertical")
+                kaya.label("a")
+                kaya.label("a wider label")
 
 sys.exit(app.run())

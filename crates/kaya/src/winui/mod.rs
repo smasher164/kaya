@@ -30692,19 +30692,12 @@ impl crate::harness::Stage for WinUiStage {
 
     fn cross_mode(&self, t: crate::harness::Target) -> String {
         Self::on_ui_read(move |core| {
-            let vertical = matches!(t.kind, crate::harness::TargetKind::Column);
             let registry = container_registry(core, t.kind);
             let Some(i) = crate::harness::try_resolve(t.index, registry.len()) else {
                 return Ok("<no such target>".to_string());
             };
             let grid = registry[i].clone();
             grid.UpdateLayout()?;
-            let padding = grid.Padding()?;
-            let (inner, origin) = if vertical {
-                (grid.ActualWidth()? - padding.Left - padding.Right, padding.Left)
-            } else {
-                (grid.ActualHeight()? - padding.Top - padding.Bottom, padding.Top)
-            };
             // The registry holds the Grid; the children live in
             // child_order under its WidgetId — recovered by COM
             // identity, the registries being creation-ordered clones.
@@ -30720,6 +30713,15 @@ impl crate::harness::Stage for WinUiStage {
                     _ => None,
                 })
                 .expect("registry grids live in the widget table");
+            // The axis the grid RAN, never the kind: a row turned vertical
+            // lays its children out down the page (DESIGN.md Layout).
+            let vertical = effective_vertical(core, id);
+            let padding = grid.Padding()?;
+            let (inner, origin) = if vertical {
+                (grid.ActualWidth()? - padding.Left - padding.Right, padding.Left)
+            } else {
+                (grid.ActualHeight()? - padding.Top - padding.Bottom, padding.Top)
+            };
             let order = core.child_order.children(id);
             let mut rects: Vec<(f64, f64)> = Vec::new();
             let mut baselines: Vec<f64> = Vec::new();

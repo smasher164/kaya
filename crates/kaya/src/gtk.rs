@@ -29069,6 +29069,20 @@ impl crate::harness::Stage for GtkStage {
             };
             let container = &registry[i];
             while glib::MainContext::default().iteration(false) {}
+            // The axis the layout manager RAN, never the kind: a row turned
+            // vertical lays its children out down the page (DESIGN.md Layout).
+            let vertical = container
+                .layout_manager()
+                .and_then(|m| {
+                    use gtk4::prelude::Cast;
+                    m.downcast_ref::<flex::FlexLayout>()
+                        .map(|f| f.orientation() == gtk4::Orientation::Vertical)
+                        .or_else(|| {
+                            m.downcast_ref::<gtk4::BoxLayout>()
+                                .map(|b| gtk4::prelude::OrientableExt::orientation(b) == gtk4::Orientation::Vertical)
+                        })
+                })
+                .unwrap_or(vertical);
             // Cross axis: horizontal for a column, vertical for a row.
             // width()/height() are the content box and child allocations are
             // content-relative, so the cross box is 0..inner.

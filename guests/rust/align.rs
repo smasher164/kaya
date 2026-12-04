@@ -2,7 +2,7 @@
 //! widths must DIFFER, or the classifier cannot read CENTER.
 
 pub(crate) fn app(ctx: kaya::AppCtx) {
-    use kaya::Align;
+    use kaya::{Align, Axis};
     let msgs = kaya::Messages::<()>::new();
     ctx.apply(|tx| {
         tx.window(kaya::DEFAULT_WINDOW).title("align");
@@ -61,6 +61,28 @@ pub(crate) fn app(ctx: kaya::AppCtx) {
                     })
                     .wrap(true)
                     .a11y_id("wrapped");
+                    // column@hug: a column holding a crossing row hugs its
+                    // widest child, and the row spans it
+                    tx.column(|tx| {
+                        tx.row(|tx| {
+                            let l = tx.signal("in");
+                            tx.label(l);
+                            tx.button("row");
+                        })
+                        .a11y_id("hugrow");
+                        let l = tx.signal("the widest child here");
+                        tx.label(l);
+                    })
+                    .a11y_id("hug");
+                    // row@turned: a row turned vertical starts its children
+                    tx.row(|tx| {
+                        let l = tx.signal("a");
+                        tx.label(l);
+                        let l = tx.signal("a wider label");
+                        tx.label(l);
+                    })
+                    .axis(Axis::Vertical)
+                    .a11y_id("turned");
                 })
                 .a11y_id("knobs");
             })

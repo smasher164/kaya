@@ -77,6 +77,21 @@ public final class Align {
                             tx.image(WIDE_PNG);
                         }
                     }).wrap(true).a11yId("wrapped");
+                    // column@hug: a column holding a crossing row hugs its
+                    // widest child, and the row spans it
+                    tx.column(hug -> {
+                        tx.row(hugrow -> {
+                            tx.label("in");
+                            tx.button("row");
+                        }).a11yId("hugrow");
+                        tx.label("the widest child here");
+                    }).a11yId("hug");
+                    // row@turned: a row turned vertical starts its children
+                    KayaApp.Widget turned = tx.row(t -> {
+                        tx.label("a");
+                        tx.label("a wider label");
+                    }).a11yId("turned");
+                    tx.setAxis(turned, KayaApp.Axis.VERTICAL);
                 }).a11yId("knobs");
             }).align(KayaApp.Align.STRETCH).a11yId("root"));
             return null;

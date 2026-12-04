@@ -32,3 +32,10 @@ expect_breadth button@fills
 # wrap, is the one-line control.
 expect_lines row@wrapped 2
 expect_lines row@plain 1
+# A column holding a crossing row hugs its widest child on every backend, and
+# the row spans it (DESIGN.md Layout, `fill`; the maintainer's R4 of
+# 2026-12-03, docs/traps.md, a hugging column holding a crossing row).
+expect_hugs column@hug
+expect_breadth row@hugrow
+# A row turned vertical starts its children (DESIGN.md Layout, R4).
+expect_aligned row@turned "start"

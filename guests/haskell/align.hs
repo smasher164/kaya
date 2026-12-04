@@ -88,7 +88,19 @@ main = kayaMain $ \app -> do
               -- row@wrapped: six exact-width images flow onto two lines
               row
                 [Wrap True, A11yId "wrapped"]
-                (replicate 6 (imageBytes widePng))
+                (replicate 6 (imageBytes widePng)),
+              -- column@hug: a column holding a crossing row hugs its widest
+              -- child, and the row spans it
+              column
+                [A11yId "hug"]
+                [ row [A11yId "hugrow"] [labelText "in" [], button "row" []],
+                  labelText "the widest child here" []
+                ],
+              -- row@turned: a row turned vertical starts its children
+              do
+                turned <- row [A11yId "turned"] [labelText "a" [], labelText "a wider label" []]
+                setAxis turned AxisVertical
+                pure turned
             ]
         ]
     mount root
