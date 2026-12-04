@@ -16112,6 +16112,26 @@ fn drag_points(
     Ok((from, to, source_name(core, &src)))
 }
 
+/// The source's box and what lies under the press point, for a press that
+/// began no drag: a source that moved after the aim and a press that landed
+/// on another widget read differently (docs/traps.md, a drag aimed at a box
+/// that moved).
+#[cfg(feature = "harness")]
+fn source_aim_words(core: &CoreState, source: crate::harness::Target, at: (f64, f64)) -> String {
+    let Some(src) = target_widget(core, source) else {
+        return "the source is no longer in the scene".to_owned();
+    };
+    let r#box = src.compute_bounds(&core.window).map_or("no box".to_owned(), |b| {
+        format!("{:.0},{:.0} {:.0}x{:.0}", b.x(), b.y(), b.width(), b.height())
+    });
+    let under = match core.window.pick(at.0, at.1, gtk4::PickFlags::DEFAULT) {
+        Some(w) if w == src || w.is_ancestor(&src) => format!("{} inside the source", w.type_().name()),
+        Some(w) => format!("{} OUTSIDE the source", w.type_().name()),
+        None => "nothing".to_owned(),
+    };
+    format!("source box {box}, under ({:.0},{:.0}) {under}", at.0, at.1)
+}
+
 /// Which declared source the verb is AIMING at, in the same naming the
 /// drag-begin arms record — so one reading says whether GTK began the drag
 /// on the widget kaya pressed (docs/deferred.md's dnd WATCH).
@@ -27381,6 +27401,7 @@ impl crate::harness::Stage for GtkStage {
             Ok(points) => points,
             Err(why) => return why,
         };
+        let at_aim = Self::on_main(move |core| source_aim_words(core, source, from));
         let proto = if linux_wayland_session() { "wayland" } else { "x11" };
         // THE TOPLEVEL'S OWN ORIGIN INSIDE ITS SURFACE — the CSD shadow, which
         // the two servers report on opposite sides of.
@@ -27471,9 +27492,11 @@ impl crate::harness::Stage for GtkStage {
             let words = source_side_words();
             crate::vtrace::note("drag", format_args!("{words}"));
             if !DRAG_BEGAN.load(std::sync::atomic::Ordering::SeqCst) {
+                let now = Self::on_main(move |core| source_aim_words(core, source, from));
                 eprintln!(
                     "KAYA_DIAG dragdrive: no drag began before the wayland release — \
-                     the injector's own wait line above says how long it held; {words}"
+                     the injector's own wait line above says how long it held; {words}; \
+                     at the aim {at_aim}; now {now}"
                 );
             }
             let gate = report_drop_side(&aimed, true);
@@ -27499,8 +27522,10 @@ impl crate::harness::Stage for GtkStage {
         if DRAG_BEGAN.load(std::sync::atomic::Ordering::SeqCst) {
             eprintln!("KAYA_DIAG dragdrive: drag began {}ms after the press", started.elapsed().as_millis());
         } else {
+            let now = Self::on_main(move |core| source_aim_words(core, source, from));
             eprintln!(
-                "KAYA_DIAG dragdrive: no drag began within {}ms of the press — releasing anyway; {words}",
+                "KAYA_DIAG dragdrive: no drag began within {}ms of the press — releasing anyway; {words}; \
+                 at the aim {at_aim}; now {now}",
                 wait.as_millis()
             );
         }
@@ -29888,6 +29913,71 @@ impl crate::harness::Stage for GtkStage {
                 }
             }
             String::new()
+        })
+    }
+    fn overflow(&self) -> String {
+        Self::on_main(|core| {
+            use gtk4::prelude::{Cast, WidgetExt};
+            while glib::MainContext::default().iteration(false) {}
+            let room = f64::from(core.window.width());
+            if room <= 0.0 {
+                return String::new();
+            }
+            let window: gtk4::Widget = core.window.clone().upcast();
+            let mut worst: Option<(f64, String)> = None;
+            for (id, native) in &core.widgets {
+                let widget = native.widget();
+                if !widget.is_mapped() || widget.width() <= 0 {
+                    continue;
+                }
+                if widget.root().map(|r| r.upcast::<gtk4::Widget>()) != Some(window.clone()) {
+                    continue;
+                }
+                let Some(b) = widget.compute_bounds(&core.window) else { continue };
+                let (x0, x1) = (f64::from(b.x()), f64::from(b.x() + b.width()));
+                let mut viewport = None;
+                let mut sideways = false;
+                let mut parent = widget.parent();
+                while let Some(p) = parent {
+                    if let Some(scrolled) = p.downcast_ref::<gtk4::ScrolledWindow>() {
+                        if scroll_horizontal(scrolled) {
+                            sideways = true;
+                            break;
+                        }
+                        if viewport.is_none() {
+                            viewport = p.compute_bounds(&core.window).map(|v| {
+                                (f64::from(v.x()), f64::from(v.x() + v.width()), "its scroll's viewport")
+                            });
+                        }
+                    }
+                    parent = p.parent();
+                }
+                if sideways {
+                    continue;
+                }
+                let (v0, v1, what) = viewport.unwrap_or((0.0, room, "its window"));
+                let past = (x1 - v1).max(v0 - x0);
+                if past > 1.0 && worst.as_ref().is_none_or(|w| past > w.0) {
+                    let name = widget.widget_name();
+                    let name = if name.is_empty() || name.starts_with("Gtk") || name.starts_with("Kaya") {
+                        format!("widget {} ({})", id.0, widget.type_().name())
+                    } else {
+                        name.to_string()
+                    };
+                    worst = Some((
+                        past,
+                        format!(
+                            "{name} spans {}...{}px across, {}px past {what} at {}...{}px",
+                            x0.round(),
+                            x1.round(),
+                            past.round(),
+                            v0.round(),
+                            v1.round()
+                        ),
+                    ));
+                }
+            }
+            worst.map(|w| w.1).unwrap_or_default()
         })
     }
     fn direction(&self) -> String {

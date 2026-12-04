@@ -11,7 +11,7 @@ moved to git history; their traps live in docs/traps.md.)
 
 ## BUILD — the Aurora Cut review's kaya fixes (the maintainer's rulings of 2026-12-03, R3, R4, R5 and R9)
 
-KEY: overflow wall, content wider than its viewport, row align follows axis, align default, kayaHugCross, column holding a crossing row, growing redraw canvas, natural size is its viewbox, GTK squeezed canvas, sourceless video view, timecode number field width, filled canvas.
+KEY: overflow wall, Stage::overflow, content wider than its viewport, row align follows axis, align default, kayaHugCross, column holding a crossing row, growing redraw canvas, natural size is its viewbox, GTK squeezed canvas, sourceless video view, timecode number field width, filled canvas.
 The layout review of Aurora Cut found kaya defects under the app's layout.
 Built so far: a `fill` canvas spans its container's cross axis on SwiftUI and
 WinUI as on GTK and Compose (docs/traps.md, a timeline filled across a
@@ -24,9 +24,15 @@ canvas's natural size); a video view whose player has no source keeps the
 box of a player with no media and draws nothing (R9 a; docs/media-plan.md §3,
 GTK drew black for a cleared player) and the WinUI timecode field's width
 floor is its widest text plus its template's buttons (R9 b; docs/traps.md, the
-WinUI timecode field). The verdict's overflow wall (R3) is built on SwiftUI
-and Compose, with a canvas's minimum 0 on both (docs/traps.md, content wider
-than its viewport). Open: the wall on GTK and WinUI.
+WinUI timecode field). The verdict's overflow wall (R3) is built on SwiftUI,
+Compose and GTK, with a canvas's minimum 0 on SwiftUI and Compose
+(docs/traps.md, content wider than its viewport). Open: the wall on WinUI,
+drafted (`Stage::overflow` walking kaya's widgets against the nearest
+ScrollViewer or the window ground) and compiled by check-targets, never run:
+after the 2026-12-04 restart the Windows VM came back with a second 800x600
+display that the warm-up's DisplaySwitch did not clear, and deploy-win
+refuses (docs/traps.md, the UTM entry). The draft is in the
+cut-kaya-fixes charge's scratch (winui-wall.patch).
 
 ## GAP — WinUI keeps the old picture when a paused player is newly shown by its video view (Aurora Cut's program monitor, 2026-11-22)
 

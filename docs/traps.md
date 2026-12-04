@@ -22373,7 +22373,9 @@ The verdict's overflow wall (the maintainer's R3 of 2026-12-03): after the
 last step every interpreter and backend reads whether a laid-out node reaches
 past its scroll's viewport or its window across, outside a sideways scroll,
 and fails the leg with a sentence naming the node and both extents. SwiftUI
-and Compose (`kayaOverflowWall`).
+and Compose (`kayaOverflowWall`); GTK through `Stage::overflow`, whose
+verdict clause in harness.rs carries the same 1.5 s settle. WinUI's is
+drafted and has not run (docs/deferred.md, the Aurora Cut BUILD entry).
 
 - READ ONLY WHAT IS STILL ON SCREEN. kayaNodeFrames on both interpreters keeps
   a node's last frame after it leaves: the first survey failed Android's
@@ -22408,3 +22410,29 @@ and Compose (`kayaOverflowWall`).
   measured 305...392px on a 360px Android window (Compose's buttons hold their
   natural width, the flex rule); the row wraps now, and its window is 480x640
   so GTK's 530x320 default has room for the second line.
+- GTK FOUND NOTHING ON A FULL LANE (2026-12-04, 1637 legs): GTK
+  allocates every child at least its minimum, and kaya's vertical scrolls
+  take their content's minimum width (horizontal policy Never), so a window
+  too narrow for its content grows instead of overflowing. The wall there is
+  the backstop for a widget placed past its container, and its two sentences
+  were made to print with the threshold cut ("widget 1 (GtkBox) spans
+  0...470px across, 0px past its window", "... past its scroll's viewport").
+
+## A drag aimed at a box that moved (measured 2026-12-04)
+
+linux cut_drag-rust-wayland, in the first overflow-wall survey: the second
+drag (placed_still[p3] to 90% of the timeline) began no drag. The press
+landed at content (68,589), 4 px below the p3 still's box in the fail shot
+(540...585), so the aim was taken from a box about 27 px lower than where the
+still ended up: a player source change (the program monitor's player) was
+applied 66 ms before the aim and the playbin went Ready to Paused 40 ms after
+it, so the page was probably still laying out. The bundle could not say so:
+the "no drag began" sentence named neither the source's box nor what lay under
+the press. Both of its branches (x11's timed wait, wayland's release) now
+print the source's box at the aim and again at the failure, and the widget
+under the aim point ("inside the source", "OUTSIDE the source", "nothing"),
+each made to print by a forced red on both servers (the press moved 2000 px
+and 60 px off the source; the source made deaf to button 1). Not yet fixed:
+the next sighting's sentence says whether the box moved, and the likely fix is
+a drag verb that aims only at a box that held still across two reads some
+frames apart.

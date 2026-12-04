@@ -3401,6 +3401,12 @@ pub trait Stage: Send + 'static {
     /// width; else a sentence naming the first clipped label's text and
     /// both sizes.
     fn clipping(&self) -> String;
+    /// THE OVERFLOW WALL (docs/traps.md, content wider than its viewport): a
+    /// laid-out widget reaching past its scroll's viewport or its window
+    /// across, outside a sideways scroll; empty when none.
+    fn overflow(&self) -> String {
+        String::new()
+    }
     /// The layout direction the toolkit resolved at the root: "ltr"/"rtl".
     fn direction(&self) -> String;
     /// Empty when the row's first child sits at its trailing edge; else a
@@ -10077,6 +10083,25 @@ fn run_with_log(
                 log(&format!("KAYA_HARNESS: step-failed {sentence}"));
             }
             failures.push(sentence);
+        }
+    }
+    // An overflow must outlast a transition (docs/traps.md, content wider
+    // than its viewport).
+    if !faulted {
+        let mut overflow = stage.overflow();
+        for _ in 0..6 {
+            if overflow.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            overflow = stage.overflow();
+        }
+        if !overflow.is_empty() {
+            let why = format!("overflow: {overflow}");
+            if let Some((log, _)) = log {
+                log(&format!("KAYA_HARNESS: step-failed {why}"));
+            }
+            failures.push(why);
         }
     }
     record_linger();
